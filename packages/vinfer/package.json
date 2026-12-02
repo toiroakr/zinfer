@@ -48,7 +48,7 @@
     "typescript-native": "catalog:"
   },
   "devDependencies": {
-    "@types/node": "26.6.7",
+    "@types/node": "26.6.10",
     "@zinfer-monorepo/core": "workspace:*",
     "oxfmt": "0.80.0",
     "oxlint": "1.95.0",
