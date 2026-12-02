@@ -218,7 +218,7 @@ snapshots:
 				"typescript-native": "catalog:",
 			},
 			"devDependencies": {
-				"@types/node": "26.6.6",
+				"@types/node": "26.6.7",
 				"oxfmt": "0.80.0",
 				"oxlint": "1.95.0",
 				"ts-morph": "28.0.0",
@@ -248,7 +248,7 @@ snapshots:
 				"typescript-native": "catalog:",
 			},
 			"devDependencies": {
-				"@types/node": "26.6.6",
+				"@types/node": "26.6.7",
 				"@zinfer-monorepo/core": "workspace:*",
 				"oxfmt": "0.80.0",
 				"oxlint": "1.95.0",
@@ -281,7 +281,7 @@ snapshots:
 				"typescript-native": "catalog:",
 			},
 			"devDependencies": {
-				"@types/node": "26.6.6",
+				"@types/node": "26.6.7",
 				"@zinfer-monorepo/core": "workspace:*",
 				"oxfmt": "0.80.0",
 				"oxlint": "1.95.0",
@@ -314,7 +314,7 @@ snapshots:
 				"typescript-native": "catalog:",
 			},
 			"devDependencies": {
-				"@types/node": "26.6.6",
+				"@types/node": "26.6.7",
 				"@zinfer-monorepo/core": "workspace:*",
 				"@zod/mini": "4.6.7",
 				"oxfmt": "0.80.0",
@@ -1636,8 +1636,8 @@ snapshots:
 			"integrity": "sha512-GhdPgy1el4/ImP05X05Uw4cw2/M93BCUmnEvWZNStlCzEKME4Fkk+YpoA5OiHNQmoS7Cafb8Xa3Pya8m1Qrzeg==",
 		},
 
-		"@types/node@26.6.6": {
-			"integrity": "sha512-MzQj+8Kx3XI40OmUAE6Qoh58ZMNstNNMwn2nfd3qWsfe7nDNSqJNzes4njhz6AHwrSHOffSLwXU6yb474Q4aog==",
+		"@types/node@26.6.7": {
+			"integrity": "sha512-tovuRfrUILu6v46bMG+BgXxMvsqPBx2WO2as8Rpln+JTff1dbexMtAM4KFTejmL0axsnSWViCW7MecUQpLuBRA==",
 			"dependencies": {
 				"undici-types": "8.9.0",
 			},
@@ -3057,7 +3057,7 @@ snapshots:
 			"peerDependencies": {
 				"@types/node": {
 					"specifier": "^20.19.0 || >=22.12.0",
-					"version": "26.6.6",
+					"version": "26.6.7",
 					"optional": true,
 				},
 				"@vitejs/devtools": {
@@ -3134,7 +3134,7 @@ snapshots:
 				},
 				"@types/node": {
 					"specifier": "^22.0.0 || >=24.0.0",
-					"version": "26.6.6",
+					"version": "26.6.7",
 					"optional": true,
 				},
 				"@vitest/browser-playwright": {
