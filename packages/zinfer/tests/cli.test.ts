@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { execFileSync } from "child_process";
 import { execPath } from "process";
 import { resolve, join } from "pathe";
@@ -10,6 +10,7 @@ import {
   writeFileSync,
   rmSync,
   realpathSync,
+  existsSync,
   statSync,
   utimesSync,
 } from "fs";
@@ -347,6 +348,77 @@ describe("runCLI", () => {
 
       expect(readFileSync(output, "utf-8")).toContain("name: string");
       expect(statSync(output).mtimeMs).toBeGreaterThan(PAST_SECONDS * 1000);
+    });
+
+    it("names the output file when the format function throws", async () => {
+      setup(
+        schema("id"),
+        'export default { include: ["schema.ts"], suffix: "Schema", format: () => { throw new SyntaxError("Unexpected token"); } };\n',
+      );
+
+      await expect(runCLI([], { outDir: workDir })).rejects.toThrow(
+        /Failed to format ".*schema\.types\.ts": Unexpected token/,
+      );
+    });
+
+    it.each([
+      ["an empty string", "''"],
+      ["undefined", "undefined"],
+    ])("rejects a format function that returns %s", async (_label, returned) => {
+      const output = setup(
+        schema("id"),
+        `export default { include: ["schema.ts"], suffix: "Schema", format: () => ${returned} };\n`,
+      );
+
+      await expect(runCLI([], { outDir: workDir })).rejects.toThrow(
+        /Failed to format ".*schema\.types\.ts": .*non-empty string/,
+      );
+      expect(existsSync(output)).toBe(false);
+    });
+
+    it("formats the generated test file and leaves it untouched when unchanged", async () => {
+      const output = setup(
+        schema("id"),
+        'export default { include: ["schema.ts"], suffix: "Schema", generateTests: true, format: (content) => content + "// formatted\\n" };\n',
+      );
+      const testFile = output.replace(/\.ts$/, ".test.ts");
+      await runCLI([], { outDir: workDir });
+      expect(readFileSync(testFile, "utf-8")).toMatch(/\/\/ formatted\n$/);
+      utimesSync(testFile, PAST_SECONDS, PAST_SECONDS);
+
+      await runCLI([], { outDir: workDir });
+
+      expect(statSync(testFile).mtimeMs).toBe(PAST_SECONDS * 1000);
+    });
+
+    it("formats and skips an unchanged file in outFile mode and logs it as Unchanged", async () => {
+      setup(schema("id"), FORMAT_CONFIG);
+      const outFile = join(workDir!, "all.ts");
+      await runCLI([], { outFile });
+      expect(readFileSync(outFile, "utf-8")).toMatch(/\/\/ formatted\n$/);
+      utimesSync(outFile, PAST_SECONDS, PAST_SECONDS);
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+      try {
+        await runCLI([], { outFile });
+        expect(log).toHaveBeenCalledWith(expect.stringMatching(/^Unchanged: .*all\.ts/));
+      } finally {
+        log.mockRestore();
+      }
+      expect(statSync(outFile).mtimeMs).toBe(PAST_SECONDS * 1000);
+    });
+
+    it("prints the formatted content on --dry-run without writing", async () => {
+      const output = setup(schema("id"), FORMAT_CONFIG);
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+      try {
+        await runCLI([], { outDir: workDir, dryRun: true });
+        expect(log).toHaveBeenCalledWith(expect.stringMatching(/\/\/ formatted\n$/));
+      } finally {
+        log.mockRestore();
+      }
+      expect(existsSync(output)).toBe(false);
     });
 
     it("leaves the mtime of an unchanged file when no format function is set", async () => {

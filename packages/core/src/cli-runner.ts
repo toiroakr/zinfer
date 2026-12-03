@@ -960,6 +960,23 @@ function logWritten(filePath: string, written: boolean, summary: string): void {
   console.log(`${written ? "Generated" : "Unchanged"}: ${filePath} (${summary})`);
 }
 
-async function formatContent(config: InferConfig, content: string, filePath: string) {
-  return content && config.format ? config.format(content, filePath) : content;
+async function formatContent(
+  config: InferConfig,
+  content: string,
+  filePath: string,
+): Promise<string> {
+  if (!content || !config.format) return content;
+  let formatted: unknown;
+  try {
+    formatted = await config.format(content, filePath);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`Failed to format "${filePath}": ${message}`);
+  }
+  if (typeof formatted !== "string" || formatted === "") {
+    throw new Error(
+      `Failed to format "${filePath}": the format function must return a non-empty string`,
+    );
+  }
+  return formatted;
 }
