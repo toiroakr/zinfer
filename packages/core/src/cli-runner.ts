@@ -1,5 +1,5 @@
 import { resolve, dirname, basename, relative, parse as parsePath } from "pathe";
-import { existsSync, writeFileSync, mkdirSync, realpathSync } from "fs";
+import { existsSync, readFileSync, writeFileSync, mkdirSync, realpathSync } from "fs";
 import { ConfigLoader, type InferConfig } from "./config-loader.js";
 import {
   NoFilesMatchedError,
@@ -360,6 +360,7 @@ export async function runCLI<TConfig extends InferConfig, TCLIOptions extends CL
 
     const outputPath = resolve(cwd, config.outFile);
     content = bindings.relativizeImportPaths(content, outputPath);
+    content = await formatContent(config, content, outputPath);
 
     if (options.dryRun) {
       console.log(`Would write to: ${outputPath}`);
@@ -367,19 +368,22 @@ export async function runCLI<TConfig extends InferConfig, TCLIOptions extends CL
       console.log(content);
     } else {
       ensureDir(dirname(outputPath));
-      writeFile(outputPath, content);
-      console.log(`Generated: ${outputPath} (${allResults.length} types)`);
+      logWritten(outputPath, writeFile(outputPath, content), `${allResults.length} types`);
     }
 
     // Generate test file if requested (skip if no exported schema produced a test case)
     if (config.generateTests) {
       const testPath = outputPath.replace(/\.ts$/, ".test.ts");
-      const testContent = bindings.generateTestFileForSingleOutput(
-        fileResultsMap,
-        outputPath,
-        testPath,
-        nameMapper,
+      const testContent = await formatContent(
         config,
+        bindings.generateTestFileForSingleOutput(
+          fileResultsMap,
+          outputPath,
+          testPath,
+          nameMapper,
+          config,
+        ),
+        testPath,
       );
 
       if (testContent) {
@@ -388,8 +392,11 @@ export async function runCLI<TConfig extends InferConfig, TCLIOptions extends CL
           console.log("---");
           console.log(testContent);
         } else {
-          writeFile(testPath, testContent);
-          console.log(`Generated: ${testPath} (${allResults.length * 2} test cases)`);
+          logWritten(
+            testPath,
+            writeFile(testPath, testContent),
+            `${allResults.length * 2} test cases`,
+          );
         }
       }
     }
@@ -472,6 +479,7 @@ export async function runCLI<TConfig extends InferConfig, TCLIOptions extends CL
         config,
       );
       content = bindings.relativizeImportPaths(content, outputPath);
+      content = await formatContent(config, content, outputPath);
 
       if (options.dryRun) {
         console.log(`Would write to: ${outputPath}`);
@@ -480,20 +488,23 @@ export async function runCLI<TConfig extends InferConfig, TCLIOptions extends CL
         console.log("");
       } else {
         ensureDir(dirname(outputPath));
-        writeFile(outputPath, content);
-        console.log(`Generated: ${outputPath} (${results.length} types)`);
+        logWritten(outputPath, writeFile(outputPath, content), `${results.length} types`);
       }
 
       // Generate test file if requested (skip if no exported schema produced a test case)
       if (config.generateTests) {
         const testPath = outputPath.replace(/\.ts$/, ".test.ts");
-        const testContent = bindings.generateTestFileForPerFile(
-          filePath,
-          outputPath,
-          testPath,
-          results,
-          nameMapper,
+        const testContent = await formatContent(
           config,
+          bindings.generateTestFileForPerFile(
+            filePath,
+            outputPath,
+            testPath,
+            results,
+            nameMapper,
+            config,
+          ),
+          testPath,
         );
 
         if (testContent) {
@@ -503,8 +514,11 @@ export async function runCLI<TConfig extends InferConfig, TCLIOptions extends CL
             console.log(testContent);
             console.log("");
           } else {
-            writeFile(testPath, testContent);
-            console.log(`Generated: ${testPath} (${results.length * 2} test cases)`);
+            logWritten(
+              testPath,
+              writeFile(testPath, testContent),
+              `${results.length * 2} test cases`,
+            );
           }
         }
       }
@@ -923,14 +937,29 @@ function ensureDir(dirPath: string): void {
 }
 
 /**
- * Writes content to a file with proper error handling.
+ * Writes content to a file with proper error handling, unless the file
+ * already holds exactly that content - rewriting identical bytes would still
+ * move the mtime and make build-freshness checks see a change.
+ * @returns whether the file was written
  * @throws Error if the file cannot be written
  */
-function writeFile(filePath: string, content: string): void {
+function writeFile(filePath: string, content: string): boolean {
   try {
+    if (existsSync(filePath) && readFileSync(filePath, "utf-8") === content) {
+      return false;
+    }
     writeFileSync(filePath, content, "utf-8");
+    return true;
   } catch (error) {
     const err = error as NodeJS.ErrnoException;
     throw new Error(`Failed to write file "${filePath}": ${err.message}`);
   }
+}
+
+function logWritten(filePath: string, written: boolean, summary: string): void {
+  console.log(`${written ? "Generated" : "Unchanged"}: ${filePath} (${summary})`);
+}
+
+async function formatContent(config: InferConfig, content: string, filePath: string) {
+  return content && config.format ? config.format(content, filePath) : content;
 }

@@ -10,6 +10,8 @@ import {
   writeFileSync,
   rmSync,
   realpathSync,
+  statSync,
+  utimesSync,
 } from "fs";
 import { tmpdir } from "os";
 import { runCLI } from "../src/cli-runner.js";
@@ -293,6 +295,72 @@ describe("runCLI", () => {
     const withExclude = readFileSync(join(workDir, "out2.ts"), "utf-8");
     expect(withExclude).toContain("IncludedInput");
     expect(withExclude).not.toContain("ExcludedInput");
+  });
+
+  describe("writing the output", () => {
+    const PAST_SECONDS = 1_000_000_000;
+    const FORMAT_CONFIG =
+      'export default { include: ["schema.ts"], suffix: "Schema", format: (content) => content + "// formatted\\n" };\n';
+
+    const setup = (schemaSource: string, config: string) => {
+      workDir = mkdtempSync(join(tmpdir(), "zinfer-cli-runner-"));
+      symlinkSync(
+        resolve(import.meta.dirname, "../node_modules"),
+        join(workDir, "node_modules"),
+        "junction",
+      );
+      writeFileSync(join(workDir, "schema.ts"), schemaSource);
+      writeFileSync(join(workDir, "zinfer.config.mjs"), config);
+      process.chdir(workDir);
+      return join(workDir, "schema.types.ts");
+    };
+    const schema = (field: string) =>
+      `import { z } from "zod";\n\nexport const UserSchema = z.object({ ${field}: z.string() });\n`;
+
+    it("writes the output the config's format function returns", async () => {
+      const output = setup(schema("id"), FORMAT_CONFIG);
+
+      await runCLI([], { outDir: workDir });
+
+      expect(readFileSync(output, "utf-8")).toMatch(
+        /export type UserInput[\s\S]*\/\/ formatted\n$/,
+      );
+    });
+
+    it("leaves the mtime of a file whose formatted content is unchanged", async () => {
+      const output = setup(schema("id"), FORMAT_CONFIG);
+      await runCLI([], { outDir: workDir });
+      utimesSync(output, PAST_SECONDS, PAST_SECONDS);
+
+      await runCLI([], { outDir: workDir });
+
+      expect(statSync(output).mtimeMs).toBe(PAST_SECONDS * 1000);
+    });
+
+    it("rewrites a file whose content changed", async () => {
+      const output = setup(schema("id"), FORMAT_CONFIG);
+      await runCLI([], { outDir: workDir });
+      utimesSync(output, PAST_SECONDS, PAST_SECONDS);
+      writeFileSync(join(workDir!, "schema.ts"), schema("name"));
+
+      await runCLI([], { outDir: workDir });
+
+      expect(readFileSync(output, "utf-8")).toContain("name: string");
+      expect(statSync(output).mtimeMs).toBeGreaterThan(PAST_SECONDS * 1000);
+    });
+
+    it("leaves the mtime of an unchanged file when no format function is set", async () => {
+      const output = setup(
+        schema("id"),
+        'export default { include: ["schema.ts"], suffix: "Schema" };\n',
+      );
+      await runCLI([], { outDir: workDir });
+      utimesSync(output, PAST_SECONDS, PAST_SECONDS);
+
+      await runCLI([], { outDir: workDir });
+
+      expect(statSync(output).mtimeMs).toBe(PAST_SECONDS * 1000);
+    });
   });
 
   it("propagates a load failure for an explicit --config path instead of silently continuing", async () => {

@@ -43,6 +43,14 @@ export interface InferConfig {
   /** Generate vitest type equality tests alongside type files */
   generateTests?: boolean;
   /**
+   * Formats each generated file's content before it is compared with the
+   * file already on disk and written. A file whose formatted content equals
+   * what is on disk is left untouched, so run the project's formatter here
+   * rather than after zinfer - a formatter run afterwards rewrites the file
+   * every time and moves its mtime.
+   */
+  format?: (content: string, filePath: string) => string | Promise<string>;
+  /**
    * Replace the `import("...")` reference an explicit annotation's `T`
    * synthesizes for a plain type declared in another file with that type's
    * own structure, instead of leaving the generated output pointing back at
