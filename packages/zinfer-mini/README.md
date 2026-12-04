@@ -145,8 +145,16 @@ export default defineConfig({
   include: ["src/**/*.schema.ts"],
   outDir: "src/types",
   suffix: "Schema",
+
+  // Formats each generated file before it is compared with the file on disk.
+  // A file whose formatted content is unchanged is not rewritten, so its
+  // mtime stays put. Run the formatter here, not after the tool: a formatter
+  // run afterwards rewrites the file on every run.
+  // format: (content, filePath) => formatWithMyFormatter(content, filePath),
 });
 ```
+
+A generated file whose content equals the file already on disk is never rewritten; the tool logs `Unchanged: <path>` instead of `Generated: <path>`.
 
 ### package.json
 

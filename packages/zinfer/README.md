@@ -187,8 +187,16 @@ export default defineConfig({
   // BRAND from zod; "local-symbol" emits a self-contained unique symbol
   // marker instead, so the generated output never imports zod.
   brandStrategy: "zod-import",
+
+  // Formats each generated file before it is compared with the file on disk.
+  // A file whose formatted content is unchanged is not rewritten, so its
+  // mtime stays put. Run the formatter here, not after zinfer: a formatter
+  // run afterwards rewrites the file on every run.
+  // format: (content, filePath) => formatWithMyFormatter(content, filePath),
 });
 ```
+
+A generated file whose content equals the file already on disk is never rewritten; zinfer logs `Unchanged: <path>` instead of `Generated: <path>`.
 
 ### package.json
 
