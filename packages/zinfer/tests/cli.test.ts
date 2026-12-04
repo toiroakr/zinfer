@@ -10,6 +10,7 @@ import {
   writeFileSync,
   rmSync,
   realpathSync,
+  chmodSync,
   existsSync,
   statSync,
   utimesSync,
@@ -419,6 +420,32 @@ describe("runCLI", () => {
         log.mockRestore();
       }
       expect(existsSync(output)).toBe(false);
+    });
+
+    it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+      "still writes a file that is writable but unreadable",
+      async () => {
+        const output = setup(schema("id"), FORMAT_CONFIG);
+        writeFileSync(output, "stale\n");
+        chmodSync(output, 0o200);
+
+        await runCLI([], { outDir: workDir });
+
+        chmodSync(output, 0o600);
+        expect(readFileSync(output, "utf-8")).toContain("export type UserInput");
+      },
+    );
+
+    it("rewrites a file whose bytes are invalid UTF-8 even when they decode to the new content", async () => {
+      const output = setup(
+        schema("id"),
+        'export default { include: ["schema.ts"], suffix: "Schema", format: () => "a\\uFFFDb\\n" };\n',
+      );
+      writeFileSync(output, Buffer.from([0x61, 0xff, 0x62, 0x0a]));
+
+      await runCLI([], { outDir: workDir });
+
+      expect(readFileSync(output).equals(Buffer.from("a\uFFFDb\n", "utf-8"))).toBe(true);
     });
 
     it("leaves the mtime of an unchanged file when no format function is set", async () => {

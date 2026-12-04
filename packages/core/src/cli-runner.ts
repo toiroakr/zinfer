@@ -945,7 +945,7 @@ function ensureDir(dirPath: string): void {
  */
 function writeFile(filePath: string, content: string): boolean {
   try {
-    if (existsSync(filePath) && readFileSync(filePath, "utf-8") === content) {
+    if (hasContent(filePath, content)) {
       return false;
     }
     writeFileSync(filePath, content, "utf-8");
@@ -953,6 +953,15 @@ function writeFile(filePath: string, content: string): boolean {
   } catch (error) {
     const err = error as NodeJS.ErrnoException;
     throw new Error(`Failed to write file "${filePath}": ${err.message}`);
+  }
+}
+
+/** A file that cannot be read for comparison may still be writable, so a read failure means "differs". */
+function hasContent(filePath: string, content: string): boolean {
+  try {
+    return readFileSync(filePath).equals(Buffer.from(content, "utf-8"));
+  } catch {
+    return false;
   }
 }
 
