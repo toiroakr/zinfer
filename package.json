@@ -23,5 +23,5 @@
     "oxlint": "1.95.0",
     "tsrs": "0.18.0-ts7.1.0-dev.20260929"
   },
-  "packageManager": "pnpm@12.24.0"
+  "packageManager": "pnpm@12.25.1"
 }
