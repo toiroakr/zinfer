@@ -1,5 +1,11 @@
 # zinfer
 
+## 0.5.7
+
+### Patch Changes
+
+- e4c6a72: fix(deps): update dependency glob to ^15.0.0
+
 ## 0.5.6
 
 ### Patch Changes
