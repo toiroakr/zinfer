@@ -481,6 +481,9 @@ nonOptional: callable
 nonOptionalAsync: callable
   <const TWrapped$1 extends BaseSchema<unknown, unknown, BaseIssue<unknown>> | BaseSchemaAsync<unknown, unknown, BaseIssue<unknown>>>(wrapped: TWrapped$1): NonOptionalSchemaAsync<TWrapped$1, undefined>
   <const TWrapped$1 extends BaseSchema<unknown, unknown, BaseIssue<unknown>> | BaseSchemaAsync<unknown, unknown, BaseIssue<unknown>>, const TMessage extends ErrorMessage<NonOptionalIssue> | undefined>(wrapped: TWrapped$1, message: TMessage): NonOptionalSchemaAsync<TWrapped$1, TMessage>
+nonTrimmed: callable
+  <TInput$1 extends string>(): NonTrimmedAction<TInput$1, undefined>
+  <TInput$1 extends string, const TMessage extends ErrorMessage<NonTrimmedIssue<TInput$1>> | undefined>(message: TMessage): NonTrimmedAction<TInput$1, TMessage>
 normalize: callable
   (): NormalizeAction<undefined>
   <TForm extends NormalizeForm | undefined>(form: TForm): NormalizeAction<TForm>
@@ -781,6 +784,9 @@ trimEnd: callable
   (): TrimEndAction
 trimStart: callable
   (): TrimStartAction
+trimmed: callable
+  <TInput$1 extends string>(): TrimmedAction<TInput$1, undefined>
+  <TInput$1 extends string, const TMessage extends ErrorMessage<TrimmedIssue<TInput$1>> | undefined>(message: TMessage): TrimmedAction<TInput$1, TMessage>
 tuple: callable
   <const TItems$1 extends TupleItems>(items: TItems$1): TupleSchema<TItems$1, undefined>
   <const TItems$1 extends TupleItems, const TMessage extends ErrorMessage<TupleIssue> | undefined>(items: TItems$1, message: TMessage): TupleSchema<TItems$1, TMessage>
@@ -1853,6 +1859,14 @@ NonOptionalSchema
   type
   wrapped
 
+NonTrimmedAction
+  async
+  expects
+  kind
+  message
+  reference: <TInput$1 extends string>(): NonTrimmedAction<TInput$1, undefined> | : <TInput$1 extends string, const TMessage extends ErrorMessage<NonTrimmedIssue<TInput$1>> | undefined>(message: TMessage): NonTrimmedAction<TInput$1, TMessage>
+  type
+
 NormalizeAction
   async
   form
@@ -2420,6 +2434,14 @@ TrimStartAction
   async
   kind
   reference: (): TrimStartAction
+  type
+
+TrimmedAction
+  async
+  expects
+  kind
+  message
+  reference: <TInput$1 extends string>(): TrimmedAction<TInput$1, undefined> | : <TInput$1 extends string, const TMessage extends ErrorMessage<TrimmedIssue<TInput$1>> | undefined>(message: TMessage): TrimmedAction<TInput$1, TMessage>
   type
 
 TupleSchema
