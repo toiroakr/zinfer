@@ -1,5 +1,11 @@
 # zinfer-mini
 
+## 0.2.5
+
+### Patch Changes
+
+- e4c6a72: fix(deps): update dependency glob to ^15.0.0
+
 ## 0.2.4
 
 ### Patch Changes
