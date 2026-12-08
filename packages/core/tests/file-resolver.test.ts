@@ -94,3 +94,9 @@ describe("FileResolver.applyPattern", () => {
     expect(resolver.applyPattern("[name][ext]", { name: "us$&er", ext: ".ts" })).toBe("us$&er.ts");
   });
 });
+
+it("preserves placeholder tokens that occur inside an input filename", () => {
+  expect(resolver.resolveOutputPath("/project/src/[dir].ts", { outPattern: "[name][ext]" })).toBe(
+    "/project/src/[dir].ts",
+  );
+});

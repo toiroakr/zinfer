@@ -847,7 +847,7 @@ function parseSchemaNames(schemasStr: string): string[] {
  * @throws Error if any mapping is invalid
  */
 function parseCustomMap(mapStr: string): Record<string, string> {
-  const result: Record<string, string> = {};
+  const result: Record<string, string> = Object.create(null);
   const identifierPattern = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/;
 
   for (const pair of mapStr.split(",")) {

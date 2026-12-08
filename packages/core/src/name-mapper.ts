@@ -41,7 +41,11 @@ export class NameMapper {
    */
   map(schemaName: string): MappedTypeName {
     // Check for custom mapping first
-    if (this.options.customMap?.[schemaName]) {
+    if (
+      this.options.customMap &&
+      Object.hasOwn(this.options.customMap, schemaName) &&
+      this.options.customMap[schemaName]
+    ) {
       const baseName = this.options.customMap[schemaName];
       return this.createMappedNames(schemaName, baseName);
     }
