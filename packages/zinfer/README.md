@@ -779,6 +779,6 @@ Contributors can run `pnpm test:api` from the monorepo root to detect upstream A
 additions and removals during dependency updates. See the [API review gate](../core/api-coverage/README.md)
 for the review, fixture, and baseline-update procedure.
 
-### Property-based tests
+## Property-based tests
 
 Run `pnpm --filter @zinfer-monorepo/core exec vitest run tests/text-scan.property.test.ts` from the repository root to check type-reference replacement, quoted literals, and regular-expression escaping with fast-check. Failing runs report a seed and shrink path for reproduction.
