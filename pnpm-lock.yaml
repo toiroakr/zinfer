@@ -219,6 +219,7 @@ snapshots:
 			},
 			"devDependencies": {
 				"@types/node": "26.6.11",
+				"fast-check": "4.11.0",
 				"oxfmt": "0.81.0",
 				"oxlint": "1.96.0",
 				"ts-morph": "28.0.0",
@@ -2136,6 +2137,14 @@ snapshots:
 			"engines": {"node": ">=12.0.0"},
 		},
 
+		"fast-check@4.11.0": {
+			"integrity": "sha512-V4Uc238rhQOdQlc+Gz7JG6SGBtrWnWL8d/6RyiBeCMcNKMhF6DZ0KkAVHJSyNV5r4lA0PmIpZ6iRpTVoz4qjoA==",
+			"engines": {"node": ">=12.17.0"},
+			"dependencies": {
+				"pure-rand": "8.4.2",
+			},
+		},
+
 		"fast-string-truncated-width@3.0.3": {
 			"integrity": "sha512-0jjjIEL6+0jag3l2XWWizO64/aZVtpiGE3t0Zgqxv0DPuxiMjvB3M24fCyhZUO4KomJQPj3LTSUnDP3GpdwC0g==",
 		},
@@ -2714,6 +2723,10 @@ snapshots:
 				"picocolors": "1.1.1",
 				"source-map-js": "1.2.2",
 			},
+		},
+
+		"pure-rand@8.4.2": {
+			"integrity": "sha512-vvuOGgcuPJAirlHvuQw1TrOiw7ptaIXXmIbNuiNOY6lNGJJH49PQ1Kj4nd783nPdQhQdicgOjVI2yI/9BD6/Ng==",
 		},
 
 		"quansync@1.0.0": {
