@@ -25,6 +25,7 @@
   },
   "devDependencies": {
     "@types/node": "26.6.11",
+    "fast-check": "4.11.0",
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
     "ts-morph": "28.0.0",
