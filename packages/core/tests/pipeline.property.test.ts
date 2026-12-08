@@ -32,7 +32,7 @@ describe("generation pipeline properties", () => {
     );
   });
 
-  it("never treats inherited object properties as custom type-name mappings", () => {
+  it("distinguishes own custom mappings from inherited object properties", () => {
     fc.assert(
       fc.property(
         fc.oneof(identifier, fc.constantFrom("constructor", "toString", "valueOf", "__proto__")),
@@ -43,9 +43,17 @@ describe("generation pipeline properties", () => {
             outputName: `${name}Output`,
             unifiedName: name,
           });
+          expect(
+            new NameMapper({ customMap: Object.fromEntries([[name, "Custom"]]) }).map(name),
+          ).toEqual({
+            originalName: name,
+            inputName: "CustomInput",
+            outputName: "CustomOutput",
+            unifiedName: "Custom",
+          });
         },
       ),
-      { numRuns: 300, examples: [["constructor"]] },
+      { numRuns: 300, examples: [["constructor"], ["__proto__"], ["toString"]] },
     );
   });
 
