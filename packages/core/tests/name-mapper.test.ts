@@ -16,3 +16,7 @@ describe("NameMapper", () => {
     expect(result.outputName).toBe("UserOut");
   });
 });
+
+it("does not read Object.prototype through an empty custom map", () => {
+  expect(new NameMapper({ customMap: {} }).map("constructor").unifiedName).toBe("constructor");
+});

@@ -782,3 +782,5 @@ for the review, fixture, and baseline-update procedure.
 ## Property-based tests
 
 Run `pnpm --filter @zinfer-monorepo/core exec vitest run tests/text-scan.property.test.ts` from the repository root to check type-reference replacement, quoted literals, and regular-expression escaping with fast-check. Failing runs report a seed and shrink path for reproduction.
+
+Additional generated properties cover filename templates, custom type-name mappings, optional CLI flags, quote escaping, and nested generic signatures. They run as part of the normal test suite.

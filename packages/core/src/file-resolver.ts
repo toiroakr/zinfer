@@ -99,14 +99,8 @@ export class FileResolver {
    * @returns Generated filename
    */
   applyPattern(pattern: string, vars: { name: string; dir?: string; ext: string }): string {
-    // Escape $ in replacement strings to prevent regex special character interpretation
-    // In String.replace(), $& means the matched substring, $1 means first capture group, etc.
-    const escapedName = vars.name.replace(/\$/g, "$$$$");
-    const escapedDir = (vars.dir ?? vars.name).replace(/\$/g, "$$$$");
-    const escapedExt = vars.ext.replace(/\$/g, "$$$$");
-    return pattern
-      .replace(/\[name\]/g, escapedName)
-      .replace(/\[dir\]/g, escapedDir)
-      .replace(/\[ext\]/g, escapedExt);
+    return pattern.replace(/\[(name|dir|ext)\]/g, (_placeholder, key: "name" | "dir" | "ext") =>
+      key === "dir" ? (vars.dir ?? vars.name) : vars[key],
+    );
   }
 }
