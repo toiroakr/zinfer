@@ -82,6 +82,24 @@ describe("runCLI", () => {
     }
   });
 
+  it("honors a CLI custom mapping whose schema name is __proto__", async () => {
+    workDir = mkdtempSync(join(tmpdir(), "zinfer-cli-prototype-map-"));
+    symlinkSync(
+      resolve(import.meta.dirname, "../node_modules"),
+      join(workDir, "node_modules"),
+      "junction",
+    );
+    writeFileSync(
+      join(workDir, "schema.ts"),
+      'import { z } from "zod";\nexport const __proto__ = z.string();\n',
+    );
+    process.chdir(workDir);
+    await runCLI(["schema.ts"], { outDir: workDir, map: "__proto__:Custom" });
+    const output = readFileSync(join(workDir, "schema.types.ts"), "utf8");
+    expect(output).toContain("export type CustomInput = string");
+    expect(output).not.toContain("export type __proto__Input");
+  });
+
   it("writes generated types to outDir when called programmatically", async () => {
     workDir = mkdtempSync(join(tmpdir(), "zinfer-cli-runner-"));
     symlinkSync(
