@@ -13,12 +13,23 @@ const literalText = fc.oneof(
 describe("type text properties", () => {
   it("escapes arbitrary text as a literal regular expression", () => {
     fc.assert(
-      fc.property(literalText, (text) => {
-        const match = new RegExp(escapeRegExp(text), "u").exec(text);
-        expect(match?.[0]).toBe(text);
-        expect(match?.index).toBe(0);
+      fc.property(literalText, literalText, fc.nat(), (text, candidate, offset) => {
+        const expression = new RegExp(`^(?:${escapeRegExp(text)})(?![\\s\\S])`, "u");
+        const index = offset % Math.max(text.length, 1);
+        const replacement = text[index] === "x" ? "y" : "x";
+        const changed = text.slice(0, index) + replacement + text.slice(index + 1);
+        for (const value of [text, candidate, changed, text.slice(1), `${text}x`, `x${text}`]) {
+          expect(expression.test(value)).toBe(value === text);
+        }
       }),
-      { numRuns: 300 },
+      {
+        numRuns: 300,
+        examples: [
+          [".", "x", 0],
+          ["a|b", "a", 0],
+          ["", "\n", 0],
+        ],
+      },
     );
   });
 
