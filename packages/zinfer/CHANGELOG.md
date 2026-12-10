@@ -1,5 +1,11 @@
 # zinfer
 
+## 0.5.8
+
+### Patch Changes
+
+- 488e62e: Preserve literal placeholder tokens in output filenames, ignore inherited properties in custom type-name mappings, and honor CLI mappings for prototype-like schema names.
+
 ## 0.5.7
 
 ### Patch Changes
