@@ -208,8 +208,8 @@ snapshots:
 			"name": "@zinfer-monorepo/core",
 			"dependencies": {
 				"glob": {
-					"specifier": "^15.0.0",
-					"version": "15.0.0",
+					"specifier": "^15.0.2",
+					"version": "15.0.3",
 				},
 				"pathe": {
 					"specifier": "^2.0.3",
@@ -235,8 +235,8 @@ snapshots:
 					"version": "15.1.0",
 				},
 				"glob": {
-					"specifier": "^15.0.0",
-					"version": "15.0.0",
+					"specifier": "^15.0.2",
+					"version": "15.0.3",
 				},
 				"jiti": {
 					"specifier": "^2.7.0",
@@ -268,8 +268,8 @@ snapshots:
 					"version": "15.1.0",
 				},
 				"glob": {
-					"specifier": "^15.0.0",
-					"version": "15.0.0",
+					"specifier": "^15.0.2",
+					"version": "15.0.3",
 				},
 				"jiti": {
 					"specifier": "^2.7.0",
@@ -301,8 +301,8 @@ snapshots:
 					"version": "15.1.0",
 				},
 				"glob": {
-					"specifier": "^15.0.0",
-					"version": "15.0.0",
+					"specifier": "^15.0.2",
+					"version": "15.0.3",
 				},
 				"jiti": {
 					"specifier": "^2.7.0",
@@ -2185,11 +2185,11 @@ snapshots:
 			},
 		},
 
-		"glob@15.0.0": {
-			"integrity": "sha512-tiRK5MxAsWTadBLU7T3r2hanLM785BdqH9cfQ9wSTQNU+yULR5gTNiHjB1jpp88qIbX1U+rdrCUXhNv9A2G91g==",
+		"glob@15.0.3": {
+			"integrity": "sha512-jS0UFLp3y/7+mmgtCmiEx/MVMXZFkDZrXXBOKwRD12dDrFCH6LAu0m1Px+irJN2ZMkS6GDpl+SWNNbujFicajg==",
 			"engines": {"node": "20 || >=22"},
 			"dependencies": {
-				"minimatch": "11.0.8",
+				"minimatch": "11.0.12",
 				"path-scurry": "4.1.0",
 			},
 		},
@@ -2489,8 +2489,8 @@ snapshots:
 			},
 		},
 
-		"minimatch@11.0.8": {
-			"integrity": "sha512-nFQuYSTVrGvysVBps5Ih+0BdnYFN/Cj3C816r6+p7yK+FHrVLGE4O4N9AFwykrlNlvM2HYt+Rad1Uiro6h88Ig==",
+		"minimatch@11.0.12": {
+			"integrity": "sha512-dGyog28vhmnAFXZovYZ1g2HRZoWBXiVSkNSttBGkPU/1u33JN7ZX/iY+xsXbrDcTkkFfeG9kLrJ89IuHZvoxRg==",
 			"engines": {"node": "20 || >=22"},
 			"dependencies": {
 				"@isaacs/nonrecursive-glob-match": "1.1.0",
