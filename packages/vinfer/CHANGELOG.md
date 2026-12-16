@@ -1,5 +1,11 @@
 # vinfer
 
+## 0.4.7
+
+### Patch Changes
+
+- 398bebb: fix(deps): update dependency glob to ^15.0.2
+
 ## 0.4.6
 
 ### Patch Changes
