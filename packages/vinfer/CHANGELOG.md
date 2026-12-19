@@ -1,5 +1,11 @@
 # vinfer
 
+## 0.4.8
+
+### Patch Changes
+
+- cc3ea5f: fix(deps): update dependency glob to ^15.0.3
+
 ## 0.4.7
 
 ### Patch Changes
