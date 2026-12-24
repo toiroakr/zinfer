@@ -219,7 +219,7 @@ snapshots:
 			},
 			"devDependencies": {
 				"@types/node": "26.6.12",
-				"fast-check": "4.11.0",
+				"fast-check": "4.11.1",
 				"oxfmt": "0.83.0",
 				"oxlint": "1.98.0",
 				"ts-morph": "28.0.0",
@@ -2078,8 +2078,8 @@ snapshots:
 			"engines": {"node": ">=12.0.0"},
 		},
 
-		"fast-check@4.11.0": {
-			"integrity": "sha512-V4Uc238rhQOdQlc+Gz7JG6SGBtrWnWL8d/6RyiBeCMcNKMhF6DZ0KkAVHJSyNV5r4lA0PmIpZ6iRpTVoz4qjoA==",
+		"fast-check@4.11.1": {
+			"integrity": "sha512-Kj5b8mS4aSm19XLX0jMewF+uixh57G8Uw2kE5vhjXETUuJzAQ6r3j3c3intUplKjbw4q8nq9UkBHeSHw4gw5tA==",
 			"engines": {"node": ">=12.17.0"},
 			"dependencies": {
 				"pure-rand": "8.4.2",
