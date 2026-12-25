@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { FileResolver } from "../src/file-resolver.js";
 import { NameMapper, createNameMapper } from "../src/name-mapper.js";
