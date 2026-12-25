@@ -208,7 +208,7 @@ snapshots:
 			"name": "@zinfer-monorepo/core",
 			"dependencies": {
 				"glob": {
-					"specifier": "^15.0.7",
+					"specifier": "^15.0.8",
 					"version": "15.0.8",
 				},
 				"pathe": {
@@ -235,7 +235,7 @@ snapshots:
 					"version": "15.1.0",
 				},
 				"glob": {
-					"specifier": "^15.0.7",
+					"specifier": "^15.0.8",
 					"version": "15.0.8",
 				},
 				"jiti": {
@@ -268,7 +268,7 @@ snapshots:
 					"version": "15.1.0",
 				},
 				"glob": {
-					"specifier": "^15.0.7",
+					"specifier": "^15.0.8",
 					"version": "15.0.8",
 				},
 				"jiti": {
@@ -301,7 +301,7 @@ snapshots:
 					"version": "15.1.0",
 				},
 				"glob": {
-					"specifier": "^15.0.7",
+					"specifier": "^15.0.8",
 					"version": "15.0.8",
 				},
 				"jiti": {
