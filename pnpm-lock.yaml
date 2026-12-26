@@ -196,7 +196,7 @@ snapshots:
 		".": {
 			"devDependencies": {
 				"@changesets/cli": "3.2.0",
-				"knip": "6.56.2",
+				"knip": "6.57.0",
 				"lefthook": "2.3.3",
 				"oxfmt": "0.83.0",
 				"oxlint": "1.98.0",
@@ -2049,8 +2049,8 @@ snapshots:
 			},
 		},
 
-		"globster@1.0.1": {
-			"integrity": "sha512-vQKXkjX2W/gG5tm4ONpQTQe/7kDnij4Zb7M+QD7px80jVo9xZLwep2jz3UuYvY18WrsJkzKPGafp1nvwshe/0w==",
+		"globster@1.0.2": {
+			"integrity": "sha512-v8H9jN8c5LfRsefPOHfLctPjjH1+HpsdF+p0GrhuCC7Nnk/Ha51m1+xto9oB172tWyVyQB/1AzucWwVXW7FTwA==",
 			"engines": {"node": "^20.19.0 || >=22.12.0"},
 			"dependencies": {
 				"picomatch": "4.0.7",
@@ -2088,8 +2088,8 @@ snapshots:
 			"integrity": "sha512-HUgH65KyejrUFPvHFPbqOY0rsFip3Bo5wb4ngvdi1EpCYWUQDC5V+Y7mZws+DLkr4M//zQJoanu1SP+87Dv1oQ==",
 		},
 
-		"knip@6.56.2": {
-			"integrity": "sha512-N20BDG8LLMj8x6KdNuEmzvXvYyJO/iEeCjNwcbt4SZ4Elx3ziWPrwqwtVpoXCssAi5sqdoM+8GD3FRZyPqLjJw==",
+		"knip@6.57.0": {
+			"integrity": "sha512-F/cqjUy10RKqdWN241Qx4CGNmifNr+Evk7NKp9fO8dLfTOjVqjfkpzZdzMdvkObHD+wtc1kvjP/HXCT6WLzXog==",
 			"engines": {"node": "^20.19.0 || >=22.12.0"},
 			"hasBin": true,
 			"peerDependencies": {
@@ -2101,7 +2101,7 @@ snapshots:
 			"dependencies": {
 				"formatly": "0.12.3",
 				"get-tsconfig": "4.14.7",
-				"globster": "1.0.1",
+				"globster": "1.0.2",
 				"jiti": "2.7.0",
 				"oxc-parser": "0.162.0",
 				"oxc-resolver": "11.25.0",
