@@ -222,7 +222,7 @@ snapshots:
 				"fast-check": "5.0.1",
 				"oxfmt": "0.84.0",
 				"oxlint": "1.99.0",
-				"ts-morph": "29.0.0",
+				"ts-morph": "29.0.1",
 				"typescript": "7.1.2",
 				"vitest": "5.1.2",
 			},
@@ -253,7 +253,7 @@ snapshots:
 				"@zinfer-monorepo/core": "workspace:*",
 				"oxfmt": "0.84.0",
 				"oxlint": "1.99.0",
-				"ts-morph": "29.0.0",
+				"ts-morph": "29.0.1",
 				"tsdown": "0.23.11",
 				"typescript": "7.1.2",
 				"valibot": "1.6.0",
@@ -286,7 +286,7 @@ snapshots:
 				"@zinfer-monorepo/core": "workspace:*",
 				"oxfmt": "0.84.0",
 				"oxlint": "1.99.0",
-				"ts-morph": "29.0.0",
+				"ts-morph": "29.0.1",
 				"tsdown": "0.23.11",
 				"typescript": "7.1.2",
 				"vitest": "5.1.2",
@@ -320,7 +320,7 @@ snapshots:
 				"@zod/mini": "4.6.7",
 				"oxfmt": "0.84.0",
 				"oxlint": "1.99.0",
-				"ts-morph": "29.0.0",
+				"ts-morph": "29.0.1",
 				"tsdown": "0.23.11",
 				"typescript": "7.1.2",
 				"vitest": "5.1.2",
@@ -2706,8 +2706,8 @@ snapshots:
 			"integrity": "sha512-sYhvdbpuo2rGE7u/jPUMiZz4H2LCaOodUtRD9ot4DLNFQbr884g9zozoJnxLI+1r4hXqWkmdHUl8Yig2Rllxxw==",
 		},
 
-		"ts-morph@29.0.0": {
-			"integrity": "sha512-F+19SJbcL8Sr1pNzkiMbaiVX/nWk6vFwBrfuTliZnXLVM8zbXcPvCWpg4wLXo6phQEoCnTdt5MXaqMo+xeeJ8A==",
+		"ts-morph@29.0.1": {
+			"integrity": "sha512-4ETdNsqIwDVdn9t28qxSLvn3hcvBU6TQ8pWq/vJ9J8ZWjORNyAd0nHAI7DYGQpza9BXpZRC0QH1cOLN/Ntrinw==",
 			"dependencies": {
 				"@ts-morph/common": "0.30.0",
 				"code-block-writer": "13.0.3",
