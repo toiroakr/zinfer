@@ -5,7 +5,7 @@ const coreRequire = createRequire(new URL("../../packages/core/package.json", im
 const redirects = new Map(
   ["sync", "ast", "fs"].map((entry) => [
     pathToFileURL(coreRequire.resolve(`typescript-native/${entry}`)).href,
-    import.meta.resolve(`tsrs/unstable/${entry}`),
+    import.meta.resolve(`tsrs/${entry}`),
   ]),
 );
 
