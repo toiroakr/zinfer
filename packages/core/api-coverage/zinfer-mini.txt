@@ -226,6 +226,7 @@ decodeAsync: callable
   <T extends schemas.$ZodType>(schema: T, value: input<T>, _ctx?: ParseContext<$ZodIssue> | undefined, _params?: $ParseParams | undefined): Promise<output<T>>
 deepPartial: callable
   <T extends core.SomeType>(schema: T): DeepPartial<T>
+default: namespace (excluded)
 describe: callable
   <T>(description: string): $ZodCheck<T>
 discriminatedUnion: callable
