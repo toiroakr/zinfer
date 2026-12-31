@@ -21,11 +21,23 @@
   },
   "files": [
     "bin",
-    "dist"
+    "dist",
+    "types.zinfer-mini"
   ],
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./types": {
+      "types": "./types.zinfer-mini"
+    },
+    "./dist/*": "./dist/*",
+    "./package.json": "./package.json"
+  },
   "publishConfig": {
     "access": "public",
     "provenance": true

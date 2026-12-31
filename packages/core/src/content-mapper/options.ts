@@ -1,9 +1,12 @@
 import type { InferConfig } from "../config-loader.js";
 
-type OptionType = "boolean" | "string" | "string map";
+type OptionType = "boolean" | "string" | "string array" | "string map";
 
-/** The config fields that decide what a generated type looks like, which is all a mapper needs. */
-const TYPE_OPTIONS = {
+/** The config fields a mapper uses: which schemas to read, and what their types look like. */
+const MAPPER_OPTIONS = {
+  include: "string array",
+  exclude: "string array",
+  schemas: "string array",
   inputOnly: "boolean",
   outputOnly: "boolean",
   mergeSame: "boolean",
@@ -19,7 +22,7 @@ const TYPE_OPTIONS = {
 /** Option naming the config file to read instead of the one next to tsconfig.json. */
 export const CONFIG_OPTION = "config";
 
-const OPTIONS: Record<string, OptionType> = { [CONFIG_OPTION]: "string", ...TYPE_OPTIONS };
+const OPTIONS: Record<string, OptionType> = { [CONFIG_OPTION]: "string", ...MAPPER_OPTIONS };
 const OPTION_DIAGNOSTIC_CODE = 2;
 
 export interface OptionDiagnostic {
@@ -29,6 +32,9 @@ export interface OptionDiagnostic {
 }
 
 function hasType(value: unknown, type: OptionType): boolean {
+  if (type === "string array") {
+    return Array.isArray(value) && value.every((item) => typeof item === "string");
+  }
   if (type !== "string map") return typeof value === type;
   return (
     typeof value === "object" &&
@@ -52,18 +58,16 @@ export function optionDiagnostics(options: Record<string, unknown>): OptionDiagn
 
 /**
  * Combines the config file with the mapper's `options`, which take precedence
- * as CLI flags do. Fields about finding inputs and writing outputs are dropped.
+ * as CLI flags do. Fields about writing outputs are dropped.
  */
-export function typeOptions<TConfig extends InferConfig>(
+export function mapperConfig<TConfig extends InferConfig>(
   fileConfig: TConfig,
   options: Record<string, unknown>,
 ): TConfig {
   const merged: Record<string, unknown> = { ...fileConfig, ...options };
-  const picked = Object.keys(TYPE_OPTIONS).flatMap((key) =>
-    merged[key] === undefined ? [] : [[key, merged[key]]],
-  );
-  return {
-    ...Object.fromEntries(picked),
-    ...(fileConfig.schemas && { schemas: fileConfig.schemas }),
-  } as TConfig;
+  return Object.fromEntries(
+    Object.keys(MAPPER_OPTIONS).flatMap((key) =>
+      merged[key] === undefined ? [] : [[key, merged[key]]],
+    ),
+  ) as InferConfig as TConfig;
 }

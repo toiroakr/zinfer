@@ -27,6 +27,7 @@ beforeEach(() => {
     JSON.stringify({
       name: manifest.name,
       version: manifest.version,
+      exports: manifest.exports,
       typescript: {
         contentMapper: {
           ...contentMapper,
@@ -38,6 +39,10 @@ beforeEach(() => {
         },
       },
     }),
+  );
+  write(
+    "node_modules/zinfer-mini/types.zinfer-mini",
+    readFileSync(join(packageDir, "types.zinfer-mini"), "utf8"),
   );
   symlinkSync(
     realpathSync(join(packageDir, "node_modules/zod")),
@@ -55,8 +60,8 @@ function write(path: string, content: string): void {
   writeFileSync(file, content);
 }
 
-function configure(options?: Record<string, unknown>): void {
-  write("package.json", JSON.stringify({ type: "module" }));
+function configure(config: Record<string, unknown>): void {
+  write("package.json", JSON.stringify({ type: "module", "zinfer-mini": config }));
   write(
     "tsconfig.json",
     JSON.stringify({
@@ -74,7 +79,7 @@ function configure(options?: Record<string, unknown>): void {
         outDir: "out",
       },
       include: ["src"],
-      contentMappers: [{ package: "zinfer-mini", ...(options && { options }) }],
+      contentMappers: [{ package: "zinfer-mini" }],
     }),
   );
 }
@@ -88,16 +93,22 @@ function typeCheck(): string {
   return stdout + stderr;
 }
 
-const emitted = (path: string): string => readFileSync(join(dir, "out", path), "utf8");
-
 describe("content mapper", () => {
-  it("names an executable the build emits", () => {
-    expect(manifest.typescript.contentMapper.exec).toEqual(["node", "dist/content-mapper.js"]);
-    expect(manifest.files).toContain("dist");
+  it("ships what its manifest names", () => {
+    expect(manifest.typescript.contentMapper).toMatchObject({
+      exec: ["node", "dist/content-mapper.js"],
+      extensions: [".zinfer-mini"],
+    });
+    expect(manifest.files).toEqual(expect.arrayContaining(["dist", "types.zinfer-mini"]));
   });
 
-  it("types an import of a .zinfer-mini file", () => {
-    configure({ suffix: "Schema", mergeSame: true, withDescriptions: true });
+  it("types an import of zinfer-mini/types from the configured schemas", () => {
+    configure({
+      include: ["src/*.schema.ts"],
+      suffix: "Schema",
+      mergeSame: true,
+      withDescriptions: true,
+    });
     write(
       "src/user.schema.ts",
       `import * as z from "zod/mini";
@@ -107,14 +118,12 @@ export const UserSchema = z.object({
 });
 `,
     );
-    write("src/user.zinfer-mini", `export * from "./user.schema.js";`);
     write(
       "src/main.ts",
-      `import type { User } from "./user.zinfer-mini";
+      `import type { User } from "zinfer-mini/types";
 export const user: User = { name: "a", age: "b" };
 `,
     );
     expect(typeCheck()).toMatch(/^src\/main\.ts\(2,\d+\): error TS2322[^\n]*\n$/);
-    expect(emitted("user.d.zinfer-mini.ts")).toContain("/** Full name */");
   }, 60_000);
 });

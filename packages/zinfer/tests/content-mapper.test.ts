@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -27,6 +28,7 @@ beforeEach(() => {
     JSON.stringify({
       name: manifest.name,
       version: manifest.version,
+      exports: manifest.exports,
       typescript: {
         contentMapper: {
           ...contentMapper,
@@ -39,6 +41,7 @@ beforeEach(() => {
       },
     }),
   );
+  write("node_modules/zinfer/types.zinfer", readFileSync(join(packageDir, "types.zinfer"), "utf8"));
   symlinkSync(
     realpathSync(join(packageDir, "node_modules/zod")),
     join(dir, "node_modules/zod"),
@@ -55,8 +58,8 @@ function write(path: string, content: string): void {
   writeFileSync(file, content);
 }
 
-function configure(options?: Record<string, unknown>): void {
-  write("package.json", JSON.stringify({ type: "module" }));
+function configure(config: Record<string, unknown>): void {
+  write("package.json", JSON.stringify({ type: "module", zinfer: config }));
   write(
     "tsconfig.json",
     JSON.stringify({
@@ -74,7 +77,7 @@ function configure(options?: Record<string, unknown>): void {
         outDir: "out",
       },
       include: ["src"],
-      contentMappers: [{ package: "zinfer", ...(options && { options }) }],
+      contentMappers: [{ package: "zinfer" }],
     }),
   );
 }
@@ -88,46 +91,53 @@ function typeCheck(): string {
   return stdout + stderr;
 }
 
-const emitted = (path: string): string => readFileSync(join(dir, "out", path), "utf8");
-
 describe("content mapper", () => {
-  it("names an executable the build emits", () => {
-    expect(manifest.typescript.contentMapper.exec).toEqual(["node", "dist/content-mapper.js"]);
-    expect(manifest.files).toContain("dist");
+  it("ships what its manifest names", () => {
+    expect(manifest.typescript.contentMapper).toMatchObject({
+      exec: ["node", "dist/content-mapper.js"],
+      extensions: [".zinfer"],
+    });
+    expect(manifest.files).toEqual(expect.arrayContaining(["dist", "types.zinfer"]));
   });
 
-  it("types an import of a .zinfer file, and follows edits of what its schema uses", () => {
-    configure({ suffix: "Schema", mergeSame: true, withDescriptions: true });
+  it("types an import of zinfer/types, and follows edits of what the schemas use", () => {
+    configure({
+      include: ["src/**/*.schema.ts"],
+      suffix: "Schema",
+      mergeSame: true,
+      withDescriptions: true,
+    });
     write("src/role.ts", `export interface Role { admin: boolean }`);
     write(
       "src/user.schema.ts",
       `import { z } from "zod";
 import type { Role } from "./role.js";
-export const UserSchema = z.object({ name: z.string().describe("Full name") });
+export const UserSchema = z.object({
+  name: z.string().describe("Full name"),
+  id: z.string().brand<"Id">(),
+});
 export const RoleSchema: z.ZodType<{ role: Role }> = z.any();
 export const DateSchema = z.object({ at: z.string().transform((s) => new Date(s)) });
 `,
     );
-    write("src/user.zinfer", `export * from "./user.schema.js";`);
     write(
       "src/main.ts",
-      `import type { User, Role, DateInput, DateOutput } from "./user.zinfer";
-export const user: User = { name: "a" };
+      `import type { UserInput, Role, DateInput, DateOutput } from "zinfer/types";
+export const user: UserInput = { name: "a", id: "b" };
 export const role: Role = { role: { admin: true } };
 export const date = (input: DateInput): DateOutput => ({ at: new Date(input.at) });
 `,
     );
     expect(typeCheck()).toBe("");
-    const types = emitted("user.d.zinfer.ts");
-    expect(types).toContain("/** Full name */");
-    expect(types).toContain(`import("./role.js").Role`);
+    // TypeScript emits nothing for the file inside the package.
+    expect(readdirSync(join(dir, "out")).filter((name) => name.includes("types"))).toEqual([]);
 
     write("src/role.ts", `export interface Role { admin: "yes" }`);
-    expect(typeCheck()).toMatch(/src\/main\.ts\(3,\d+\): error TS2322/);
+    expect(typeCheck()).toMatch(/^src\/main\.ts\(3,\d+\): error TS2322[^\n]*\n$/);
   }, 60_000);
 
-  it("imports a recursive type from the .zinfer file that declares it", () => {
-    configure({ suffix: "Schema", mergeSame: true });
+  it("shares a recursive type between schema modules", () => {
+    configure({ include: ["src/**/*.schema.ts"], suffix: "Schema", mergeSame: true });
     write(
       "src/node.schema.ts",
       `import { z } from "zod";
@@ -138,39 +148,25 @@ export const NodeSchema = z.object({
 `,
     );
     write(
-      "src/tree.schema.ts",
+      "src/tree/tree.schema.ts",
       `import { z } from "zod";
-import { NodeSchema } from "./node.schema.js";
+import { NodeSchema } from "../node.schema.js";
 export const TreeSchema = z.object({ root: NodeSchema });
-export const OtherSchema = z.string();
 `,
     );
-    write("src/types/node.zinfer", `export * from "../node.schema.js";`);
-    write("src/tree.zinfer", `export { TreeSchema } from "./tree.schema.js";`);
     write(
       "src/main.ts",
-      `import type { Tree } from "./tree.zinfer";
+      `import type { Node, Tree } from "zinfer/types";
+export const node = (tree: Tree): Node => tree.root;
 export const tree: Tree = { root: { name: "a", children: { b: { name: 1, children: {} } } } };
 `,
     );
-    expect(typeCheck()).toMatch(/^src\/main\.ts\(2,\d+\): error TS2322[^\n]*\n$/);
-    const types = emitted("tree.d.zinfer.ts");
-    expect(types).toContain(`import type { Node } from "./types/node.zinfer"`);
-    expect(types).not.toContain("Other");
+    expect(typeCheck()).toMatch(/^src\/main\.ts\(3,\d+\): error TS2322[^\n]*\n$/);
   }, 60_000);
 
-  it("reports problems where they are written", () => {
-    configure({ sufix: "Schema" });
-    write("src/a.schema.ts", `export const notASchema = 1;`);
-    write("src/a.zinfer", `export * from "./a.schema.js";`);
-    write("src/b.zinfer", `export { Missing } from "./a.schema.js";`);
-    const output = typeCheck();
-    expect(output).toContain(`src/a.zinfer(1,15): error zinfer1: "./a.schema.js" exports no Zod`);
-    expect(output).toContain(`src/b.zinfer(1,10): error zinfer1:`);
-    rmSync(join(dir, "src/a.zinfer"));
-    rmSync(join(dir, "src/b.zinfer"));
-    write("src/a.schema.ts", `import { z } from "zod"; export const A = z.string();`);
-    write("src/a.zinfer", `export * from "./a.schema.js";`);
-    expect(typeCheck()).toContain(`error zinfer2: Unknown option "sufix"`);
+  it("explains a missing include", () => {
+    configure({});
+    write("src/main.ts", `export type { User } from "zinfer/types";`);
+    expect(typeCheck()).toContain(`error zinfer1: No schema files are configured; set "include"`);
   }, 60_000);
 });

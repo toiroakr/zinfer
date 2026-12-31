@@ -65,4 +65,4 @@ export {
 
 export * from "./compiler.js";
 
-export { serveContentMapper, type ContentMapperOptions } from "./content-mapper/index.js";
+export { serveContentMapper } from "./content-mapper/index.js";

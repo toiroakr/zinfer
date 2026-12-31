@@ -11,8 +11,8 @@ const NESTING = "a/b/c/d/e";
 /**
  * A watched file the mapper writes to make TypeScript open its projects again.
  *
- * TypeScript asks which files to watch only when it opens a project, so the
- * schema modules of a mapped file created later go unwatched until then.
+ * TypeScript asks which files to watch only when it opens a project, so a
+ * schema file created later goes unnoticed until then.
  */
 export class ReopenSignal {
   /** Path to return among a project's watched files; created by the first request. */

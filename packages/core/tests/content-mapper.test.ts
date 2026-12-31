@@ -1,13 +1,12 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { Readable } from "node:stream";
 import { dirname, join } from "pathe";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CLIOptionsBase, CliBindings } from "../src/cli-runner.js";
 import type { InferConfig } from "../src/config-loader.js";
-import { EntryFileError, parseEntryFile } from "../src/content-mapper/entry-file.js";
 import { createContentMapperHandlers } from "../src/content-mapper/handlers.js";
-import { optionDiagnostics, typeOptions } from "../src/content-mapper/options.js";
+import { mapperConfig, optionDiagnostics } from "../src/content-mapper/options.js";
 import { addImportExtensions } from "../src/content-mapper/project.js";
 import { serveJsonRpc } from "../src/content-mapper/rpc.js";
 
@@ -26,61 +25,23 @@ function write(path: string, content: string): string {
   return file;
 }
 
-describe("parseEntryFile", () => {
-  const summarize = (text: string) =>
-    parseEntryFile(text).map(({ specifier, names }) => [specifier, names?.map((n) => n.name)]);
-
-  it("reads whole and partial re-exports, ignoring comments", () => {
-    expect(
-      summarize(`// schemas
-export * from "./a";
-export type * from './b'
-/* some */ export { XSchema, type, } from "./c";`),
-    ).toEqual([
-      ["./a", undefined],
-      ["./b", undefined],
-      ["./c", ["XSchema", "type"]],
-    ]);
-  });
-
-  it("locates the specifier and the names", () => {
-    const text = `export { A } from "./a";`;
-    const [source] = parseEntryFile(text);
-    expect(text.slice(source.start, source.start + source.length)).toBe(`"./a"`);
-    expect(source.names).toEqual([{ name: "A", start: 9, length: 1 }]);
-  });
-
-  it.each([
-    ["", 0],
-    [`const a = 1;`, 0],
-    [`export * form "./a"`, 9],
-    [`export { A as B } from "./a"`, 11],
-    [`export * from "./a`, 14],
-    [`export { A`, 10],
-  ])("rejects %j at its position", (text, start) => {
-    let error: unknown;
-    try {
-      parseEntryFile(text);
-    } catch (caught) {
-      error = caught;
-    }
-    expect(error).toBeInstanceOf(EntryFileError);
-    expect((error as EntryFileError).span.start).toBe(start);
-  });
-});
-
 describe("mapper options", () => {
   it("reports unknown and mistyped options at their path", () => {
     expect(
-      optionDiagnostics({ mergeSame: "yes", outDir: "x", map: { A: 1 }, suffix: "Schema" }).map(
-        ({ path }) => path,
-      ),
-    ).toEqual([["mergeSame"], ["outDir"], ["map"]]);
+      optionDiagnostics({
+        include: "src",
+        mergeSame: "yes",
+        outDir: "x",
+        map: { A: 1 },
+        suffix: "Schema",
+      }).map(({ path }) => path),
+    ).toEqual([["include"], ["mergeSame"], ["outDir"], ["map"]]);
   });
 
-  it("overrides the config file and drops input and output fields", () => {
+  it("overrides the config file and drops output fields", () => {
     const fileConfig: InferConfig = { include: ["a"], outDir: "o", suffix: "S", mergeSame: true };
-    expect(typeOptions(fileConfig, { suffix: "Schema" })).toEqual({
+    expect(mapperConfig(fileConfig, { suffix: "Schema" })).toEqual({
+      include: ["a"],
       suffix: "Schema",
       mergeSame: true,
     });
@@ -137,19 +98,20 @@ describe("serveJsonRpc", () => {
 });
 
 describe("content mapper handlers", () => {
+  /** Reads `export const X = "type"` as a schema named X. */
   const bindings = {
     toolName: "infer",
     errorMessages: { toolName: "infer", schemaLibraryName: "Test", schemaSyntaxExample: "" },
     createExtractor: () => ({
-      extractAll: () => [{ schemaName: "é", input: "string", output: "string", isExported: true }],
-      getSchemaNames: () => ["é"],
-      extractMultiple: () => [],
+      extractAll: (file: string) =>
+        [...readFileSync(file, "utf8").matchAll(/export const (\S+) = "(.*?)"/g)].map(
+          ([, schemaName, type]) => ({ schemaName, input: type, output: type, isExported: true }),
+        ),
     }),
-    createDescriptionExtractor: () => ({ extractDescriptions: async () => new Map() }),
     mergeCliExtra: () => {},
     validateExtra: () => {},
-    generateDeclarationFileContent: (results: { schemaName: string }[]) =>
-      results.map(({ schemaName }) => `export type ${schemaName} = string;`).join("\n"),
+    generateDeclarationFileContent: (results: { schemaName: string; output: string }[]) =>
+      results.map(({ schemaName, output }) => `export type ${schemaName} = ${output};`).join("\n"),
     relativizeImportPaths: (content: string) => content,
   } as unknown as CliBindings<InferConfig, CLIOptionsBase>;
 
@@ -159,43 +121,54 @@ describe("content mapper handlers", () => {
   }
   interface Transformed {
     text: string;
-    diagnostics: { messageText: string; start: number; length: number }[];
+    diagnostics: { messageText: string }[];
     mappings: number[][];
   }
 
+  const closers: (() => void)[] = [];
+  afterEach(() => {
+    for (const close of closers.splice(0)) close();
+  });
+
   function setup(encodings = ["utf-8", "utf-16"]) {
     const signal = { file: "/signal", request: vi.fn() };
-    const handlers = createContentMapperHandlers({ bindings, extension: ".infer" }, signal);
+    const handlers = createContentMapperHandlers(bindings, signal);
     handlers.initialize({ positionEncodings: encodings });
-    const tsconfig = write("tsconfig.json", JSON.stringify({ include: ["src"] }));
+    closers.push(() => handlers.closeProject({ projectHandle: "p" }));
+    const tsconfig = write("tsconfig.json", "{}");
     return {
       signal,
-      open: async (options?: Record<string, unknown>) =>
+      open: async (options: Record<string, unknown> = { include: ["src/**/*.ts"] }) =>
         (await handlers.openProject({
           configFileName: tsconfig,
           projectHandle: "p",
           options,
           compilerOptions: { strict: true },
         })) as Opened,
-      transform: async (fileName: string, content: string) =>
-        (await handlers.transform({ fileName, content, projectHandle: "p" })) as Transformed,
+      transform: async (content = "") =>
+        (await handlers.transform({
+          fileName: join(dir, "node_modules/infer/types.infer"),
+          content,
+          projectHandle: "p",
+        })) as Transformed,
     };
   }
 
   it("watches the modules a schema depends on and changes identity with them", async () => {
-    const mapped = write("src/user.infer", `export * from "./user";`);
-    const user = write("src/user.ts", `import { role } from "./role"; export const user = role;`);
-    const role = write("src/role.ts", `export const role = 1;`);
+    const user = write(
+      "src/user.ts",
+      `import { role } from "../lib/role"; export const user = role;`,
+    );
+    const role = write("lib/role.ts", `export const role = 1;`);
     const { open } = setup();
     const first = await open();
-    expect(first.watchedFiles).toEqual(expect.arrayContaining([mapped, user, role, "/signal"]));
+    expect(first.watchedFiles).toEqual(expect.arrayContaining([user, role, "/signal"]));
     expect((await open()).configIdentity).toBe(first.configIdentity);
-    write("src/role.ts", `export const role = 2;`);
+    write("lib/role.ts", `export const role = 2;`);
     expect((await open()).configIdentity).not.toBe(first.configIdentity);
   });
 
   it("covers a dependency package's content without watching it", async () => {
-    write("src/a.infer", `export * from "./a";`);
     write("src/a.ts", `export { x } from "dep";`);
     write("node_modules/dep/package.json", `{"name":"dep","types":"./index.d.ts"}`);
     const dep = write("node_modules/dep/index.d.ts", `export const x: 1;`);
@@ -206,83 +179,81 @@ describe("content mapper handlers", () => {
     expect((await open()).configIdentity).not.toBe(first.configIdentity);
   });
 
-  it("finds a mapped file outside the tsconfig's include", async () => {
-    const mapped = write("other/a.infer", `export * from "./a";`);
-    write("other/a.ts", `export const a = 1;`);
-    write("src/index.ts", ``);
-    expect((await setup().open()).watchedFiles).toContain(mapped);
-  });
-
-  it("watches for a schema module that does not exist yet", async () => {
-    const mapped = write("src/a.infer", `export * from "./a.js";`);
+  it("finds the types of every included file, relative to the config file that names them", async () => {
+    write("src/a.ts", `export const A = "string";`);
+    write("src/b.ts", `export const B = "number";`);
+    write("src/c.ts", `export const C = "never";`);
+    write(
+      "src/infer.config.mjs",
+      `export default { include: ["*.ts"], exclude: ["c.ts"], outDir: "out" };`,
+    );
     const { open, transform } = setup();
-    expect((await open()).watchedFiles).toContain(join(dir, "src/a.ts"));
-    const result = await transform(mapped, `export * from "./a.js";`);
-    expect(result.text).toBe("export {};\n");
-    expect(result.diagnostics).toEqual([
-      expect.objectContaining({
-        messageText: 'Cannot find schema module "./a.js"',
-        start: 14,
-        length: 8,
-      }),
-    ]);
+    await open({ config: "src/infer.config.mjs" });
+    expect((await transform()).text).toBe("export type A = string;\nexport type B = number;");
   });
 
-  it("asks to be reopened once for a mapped file created later", async () => {
-    const known = write("src/a.infer", `export * from "./a";`);
-    write("src/a.ts", `export const a = 1;`);
-    const { open, transform, signal } = setup();
+  it("accepts a schema reached twice and rejects two schemas of one name", async () => {
+    write("src/a.ts", `export const A = "string";`);
+    write("src/b.ts", `export const A = "string";`);
+    const { open, transform } = setup();
     await open();
-    await transform(known, `export * from "./a";`);
+    expect((await transform()).text).toBe("export type A = string;");
+    write("src/b.ts", `export const A = "number";`);
+    await open();
+    expect((await transform()).diagnostics[0].messageText).toContain(
+      `src/a.ts and src/b.ts both export a schema named "A"`,
+    );
+  });
+
+  it("asks to be reopened for a schema file created later, also in a new directory", async () => {
+    write("src/a.ts", `export const A = "string";`);
+    const { open, signal } = setup();
+    await open();
+    // Past the first look, which starts the watching.
+    await new Promise((done) => setTimeout(done, 1000));
     expect(signal.request).not.toHaveBeenCalled();
-    const created = write("src/b.infer", `export * from "./a";`);
-    await transform(created, `export * from "./a";`);
-    await transform(created, `export * from "./a";`);
-    expect(signal.request).toHaveBeenCalledTimes(1);
-    expect((await open()).watchedFiles).toContain(created);
+    mkdirSync(join(dir, "src/deep"));
+    await new Promise((done) => setTimeout(done, 1000));
+    write("src/deep/b.ts", `export const B = "string";`);
+    await vi.waitFor(() => expect(signal.request).toHaveBeenCalled(), 5000);
   });
 
   it("maps the whole module in the encoding TypeScript accepts", async () => {
-    const text = `export * from "./a"; // é`;
-    const mapped = write("src/a.infer", text);
-    write("src/a.ts", `export const a = 1;`);
+    write("src/a.ts", `export const é = "string";`);
     for (const [encodings, extra] of [
       [["utf-8", "utf-16"], 0],
       [["utf-8"], 1],
     ] as const) {
       const { open, transform } = setup([...encodings]);
       await open();
-      const result = await transform(mapped, text);
-      expect(result.text).toBe("export type é = string;");
-      expect(result.mappings).toEqual([
-        [0, result.text.length + extra, 0, text.length + extra, 1, 24],
-      ]);
+      const { text, mappings } = await transform("// é");
+      expect(text).toBe("export type é = string;");
+      expect(mappings).toEqual([[0, text.length + extra, 0, 4 + extra, 1, 24]]);
     }
   });
 
-  it("reports a broken configuration on each mapped file and watches for its fix", async () => {
-    const mapped = write("src/a.infer", `export * from "./a";`);
+  it.each([
+    [{}, `set "include"`],
+    [{ config: "./missing.mjs" }, "Config file not found"],
+    [{ include: ["none/*.ts"] }, "No exported Test schemas found in none/*.ts"],
+  ])("explains why there are no types for options %j", async (options, message) => {
     const { open, transform } = setup();
-    const opened = await open({ config: "./missing.mjs" });
+    const opened = await open(options);
     expect(opened.configIdentity).not.toBe("");
-    expect(opened.watchedFiles).toContain(join(dir, "missing.mjs"));
-    const { diagnostics } = await transform(mapped, `export * from "./a";`);
-    expect(diagnostics[0].messageText).toContain("Config file not found");
+    expect(opened.watchedFiles).toContain(
+      join(dir, "config" in options ? "missing.mjs" : "infer.config.ts"),
+    );
+    const { text, diagnostics } = await transform();
+    expect(text).toBe("export {};\n");
+    expect(diagnostics[0].messageText).toContain(message);
   });
 
   it("reads a config file again after it changed", async () => {
-    write("infer.config.mjs", `export default { suffix: "A" };`);
+    write("infer.config.mjs", `export default { include: ["*.ts"], suffix: "A" };`);
     const { open } = setup();
-    const first = await open();
+    const first = await open({});
     await new Promise((done) => setTimeout(done, 20));
-    write("infer.config.mjs", `export default { suffix: "B" };`);
-    expect((await open()).configIdentity).not.toBe(first.configIdentity);
-  });
-
-  it("follows a symlinked project directory", async () => {
-    write("real/a.infer", `export * from "./a";`);
-    const source = write("real/a.ts", `export const a = 1;`);
-    symlinkSync(join(dir, "real"), join(dir, "src"), "dir");
-    expect((await setup().open()).watchedFiles).toContain(source);
+    write("infer.config.mjs", `export default { include: ["*.ts"], suffix: "B" };`);
+    expect((await open({})).configIdentity).not.toBe(first.configIdentity);
   });
 });
