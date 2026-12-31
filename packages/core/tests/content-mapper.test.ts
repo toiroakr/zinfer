@@ -130,12 +130,12 @@ describe("content mapper handlers", () => {
     for (const close of closers.splice(0)) close();
   });
 
-  function setup(encodings = ["utf-8", "utf-16"]) {
+  function setup(tsconfigPath = "tsconfig.json", encodings = ["utf-8", "utf-16"]) {
     const signal = { file: "/signal", request: vi.fn() };
     const handlers = createContentMapperHandlers(bindings, signal);
     handlers.initialize({ positionEncodings: encodings });
     closers.push(() => handlers.closeProject({ projectHandle: "p" }));
-    const tsconfig = write("tsconfig.json", "{}");
+    const tsconfig = write(tsconfigPath, "{}");
     return {
       signal,
       open: async (options: Record<string, unknown> = { include: ["src/**/*.ts"] }) =>
@@ -192,6 +192,20 @@ describe("content mapper handlers", () => {
     expect((await transform()).text).toBe("export type A = string;\nexport type B = number;");
   });
 
+  it("reads the package's configuration for a tsconfig in a subdirectory, and no further", async () => {
+    write("infer.config.mjs", `export default { include: ["outer.ts"] };`);
+    write("package.json", `{ "infer": { "include": ["src/*.ts"] } }`);
+    write("src/a.ts", `export const A = "string";`);
+    write("app/package.json", `{ "infer": { "include": ["schemas/*.ts"] } }`);
+    write("app/schemas/b.ts", `export const B = "number";`);
+    const { open, transform } = setup("app/config/tsconfig.json");
+    expect((await open({})).watchedFiles).toContain(join(dir, "app/package.json"));
+    expect((await transform()).text).toBe("export type B = number;");
+    write("app/package.json", "{}");
+    await open({});
+    expect((await transform()).diagnostics[0].messageText).toContain(`set "include"`);
+  });
+
   it("accepts a schema reached twice and rejects two schemas of one name", async () => {
     write("src/a.ts", `export const A = "string";`);
     write("src/b.ts", `export const A = "string";`);
@@ -224,7 +238,7 @@ describe("content mapper handlers", () => {
       [["utf-8", "utf-16"], 0],
       [["utf-8"], 1],
     ] as const) {
-      const { open, transform } = setup([...encodings]);
+      const { open, transform } = setup("tsconfig.json", [...encodings]);
       await open();
       const { text, mappings } = await transform("// é");
       expect(text).toBe("export type é = string;");

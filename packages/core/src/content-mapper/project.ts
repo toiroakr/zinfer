@@ -10,7 +10,7 @@ import {
   type CliBindings,
 } from "../cli-runner.js";
 import { Project } from "../compiler.js";
-import { ConfigLoader, type InferConfig } from "../config-loader.js";
+import { ConfigLoader, type ConfigLoadResult, type InferConfig } from "../config-loader.js";
 import { FileResolver } from "../file-resolver.js";
 import type { ExtractResult } from "../types.js";
 import { CONFIG_OPTION, mapperConfig } from "./options.js";
@@ -96,11 +96,11 @@ export class MappedProject<TConfig extends InferConfig, TCLIOptions extends CLIO
     const { options = {}, configFileName } = params;
     const tsconfigPath = configFileName || undefined;
     const projectDir = tsconfigPath ? dirname(tsconfigPath) : process.cwd();
-    const loader = new ConfigLoader<TConfig>({ toolName: bindings.toolName });
-    const { config: fileConfig, configPath } =
-      typeof options[CONFIG_OPTION] === "string"
-        ? await loader.loadFrom(resolve(projectDir, options[CONFIG_OPTION]), { fresh: true })
-        : await loader.load(projectDir, { throwOnError: true, fresh: true });
+    const { config: fileConfig, configPath } = await loadConfig<TConfig>(
+      bindings.toolName,
+      projectDir,
+      options[CONFIG_OPTION],
+    );
     const config = mapperConfig(fileConfig, options);
     validateOptions(config, bindings);
     if (!config.include?.length) {
@@ -205,13 +205,40 @@ export class MappedProject<TConfig extends InferConfig, TCLIOptions extends CLIO
   }
 }
 
+/**
+ * Directories to look for a configuration in: the tsconfig's own, then its
+ * parents up to the root of the package it belongs to.
+ */
+function configDirectories(projectDir: string): string[] {
+  const dirs: string[] = [];
+  for (let dir = resolve(projectDir); ; dir = dirname(dir)) {
+    dirs.push(dir);
+    if (existsSync(resolve(dir, "package.json"))) return dirs;
+    if (dirname(dir) === dir) return dirs.slice(0, 1);
+  }
+}
+
+async function loadConfig<TConfig extends InferConfig>(
+  toolName: string,
+  projectDir: string,
+  explicit: unknown,
+): Promise<ConfigLoadResult<TConfig>> {
+  const loader = new ConfigLoader<TConfig>({ toolName });
+  if (typeof explicit === "string") {
+    return loader.loadFrom(resolve(projectDir, explicit), { fresh: true });
+  }
+  for (const dir of configDirectories(projectDir)) {
+    const loaded = await loader.load(dir, { throwOnError: true, fresh: true });
+    if (loaded.configPath) return loaded;
+  }
+  return { config: {} as TConfig };
+}
+
 /** Files that can hold the project's configuration, whether or not they exist. */
 export function configCandidates(toolName: string, params: OpenProjectParams): string[] {
   const projectDir = params.configFileName ? dirname(params.configFileName) : process.cwd();
   const explicit = params.options?.[CONFIG_OPTION];
-  const names =
-    typeof explicit === "string"
-      ? [explicit]
-      : [...new ConfigLoader({ toolName }).configFiles, "package.json"];
-  return names.map((name) => resolve(projectDir, name));
+  if (typeof explicit === "string") return [resolve(projectDir, explicit)];
+  const names = [...new ConfigLoader({ toolName }).configFiles, "package.json"];
+  return configDirectories(projectDir).flatMap((dir) => names.map((name) => resolve(dir, name)));
 }

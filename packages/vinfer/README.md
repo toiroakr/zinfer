@@ -221,7 +221,7 @@ Config file resolution order:
 
 vinfer also ships a TypeScript [content mapper](https://www.typescriptlang.org/docs/handbook/content-mappers/implementation.html). It gives you the types the CLI would write without generating any file: import them from `vinfer/types`, and TypeScript asks vinfer for them while it type-checks.
 
-Name your schema files in the [configuration file](#configuration-file) next to `tsconfig.json`:
+The mapper reads your [configuration file](#configuration-file) by itself: the one next to `tsconfig.json`, or else in a parent directory up to the package root. `include` names the schema files:
 
 ```typescript
 // vinfer.config.ts
