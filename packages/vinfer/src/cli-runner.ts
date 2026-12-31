@@ -31,7 +31,7 @@ export interface CLIOptions extends CLIOptionsBase {
   brandStrategy?: "valibot-import" | "local-symbol";
 }
 
-const bindings: CliBindings<VinferConfig, CLIOptions> = {
+export const bindings: CliBindings<VinferConfig, CLIOptions> = {
   toolName: "vinfer",
   errorMessages: vinferErrorMessages,
 
@@ -39,8 +39,8 @@ const bindings: CliBindings<VinferConfig, CLIOptions> = {
     return new ValibotTypeExtractor(tsconfigPath);
   },
 
-  createDescriptionExtractor(tsconfigPath) {
-    return new DescriptionExtractor({ tsconfigPath });
+  createDescriptionExtractor(tsconfigPath, options) {
+    return new DescriptionExtractor({ tsconfigPath, fresh: options?.fresh });
   },
 
   mergeCliExtra(merged, cli) {

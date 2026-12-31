@@ -64,3 +64,5 @@ export {
 } from "./cli-runner.js";
 
 export * from "./compiler.js";
+
+export { serveContentMapper, type ContentMapperOptions } from "./content-mapper/index.js";

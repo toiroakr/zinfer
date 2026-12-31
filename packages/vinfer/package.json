@@ -60,5 +60,18 @@
   },
   "peerDependencies": {
     "valibot": ">=1.1.0"
+  },
+  "typescript": {
+    "contentMapper": {
+      "compilerOptions": [],
+      "dynamicConfig": true,
+      "exec": [
+        "node",
+        "dist/content-mapper.js"
+      ],
+      "extensions": [
+        ".vinfer"
+      ]
+    }
   }
 }

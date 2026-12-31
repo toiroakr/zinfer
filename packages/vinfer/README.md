@@ -15,6 +15,7 @@ vinfer is the Valibot counterpart of [zinfer](https://github.com/toiroakr/zinfer
 - Preserves branded and flavored types (`v.brand()`, `v.flavor()`)
 - Supports both CLI and library API
 - Configuration file support (`vinfer.config.ts`, `package.json`)
+- [Content mapper](#content-mapper-typescript-71) for TypeScript 7.1+: import types from a `.vinfer` file, with no generated files
 
 ## Schema API compatibility
 
@@ -215,6 +216,47 @@ Config file resolution order:
 5. `vinfer` field in `package.json`
 
 `--config <path>` overrides the search. CLI options take precedence over config file settings.
+
+## Content Mapper (TypeScript 7.1+)
+
+vinfer also ships a TypeScript [content mapper](https://www.typescriptlang.org/docs/handbook/content-mappers/implementation.html). It gives you the types the CLI would write, without generated files to commit or regenerate: TypeScript asks vinfer for them while it type-checks.
+
+Enable it in `tsconfig.json`:
+
+```jsonc
+{
+  "compilerOptions": {/* ... */},
+  "include": ["src"],
+  "contentMappers": [{ "package": "vinfer", "options": { "suffix": "Schema", "mergeSame": true } }],
+}
+```
+
+Next to your schemas, add a `.vinfer` file that names the modules to extract from:
+
+```typescript
+// src/user.vinfer
+export * from "./user.schema"; // every exported schema
+export { PostSchema } from "./post.schema"; // only the named ones
+```
+
+Then import the types from it, always with `import type`, since the file does not exist at runtime:
+
+```typescript
+import type { User, Post } from "./user.vinfer";
+```
+
+Type-check with `tsc --runExternalCode`; without the flag, TypeScript does not start content mappers. Editors start them once you trust the workspace.
+
+### Options
+
+`options` accepts `inputOnly`, `outputOnly`, `mergeSame`, `suffix`, `inputSuffix`, `outputSuffix`, `map`, `withDescriptions`, `inlineTypeReferences`, and `brandStrategy`, with the same meaning as in the [configuration file](#configuration-file). A `vinfer.config.*` file or `"vinfer"` field in the `package.json` next to `tsconfig.json` is read too, and `options` takes precedence over it. Set `"config": "./path/to/vinfer.config.ts"` to read another file. Settings about finding inputs and writing outputs (`include`, `outDir`, `format`, ...) do not apply.
+
+### Notes
+
+- With `declaration: true`, `tsc` emits the types as `user.d.vinfer.ts`.
+- A recursive schema imported from another module is referenced by name when exactly one `.vinfer` file has `export *` for that module, and inlined otherwise.
+- Changes to the schema modules and everything they import are picked up in watch mode and editors once the files are saved.
+- `withDescriptions` runs your schema modules, as it does in the CLI.
 
 ## Output Examples
 

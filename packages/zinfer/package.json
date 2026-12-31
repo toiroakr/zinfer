@@ -60,5 +60,18 @@
   },
   "peerDependencies": {
     "zod": ">=4.3.0"
+  },
+  "typescript": {
+    "contentMapper": {
+      "compilerOptions": [],
+      "dynamicConfig": true,
+      "exec": [
+        "node",
+        "dist/content-mapper.js"
+      ],
+      "extensions": [
+        ".zinfer"
+      ]
+    }
   }
 }

@@ -263,6 +263,28 @@ export class Project {
     }
   }
 
+  /** Files the project's tsconfig includes, content-mapped files among them. */
+  getConfigFileNames(): string[] {
+    const config = this.config.tsConfigFilePath;
+    return config ? [...this.client().parseConfigFile(resolve(config)).fileNames] : [];
+  }
+
+  /** Every file a program with the given root files reads, dependency packages included. */
+  getProgramFileNames(rootFiles: string[]): string[] {
+    if (rootFiles.length === 0) return [];
+    const snapshot = this.client().createSnapshot({
+      createPrograms: [{ rootFiles, compilerOptions: this.getCompilerOptions() }],
+    });
+    try {
+      const { program } = snapshot.getProject(snapshot.operation.createdPrograms![0].id)!;
+      const fileNames = [...program.getSourceFileNames()];
+      program.dispose();
+      return fileNames;
+    } finally {
+      snapshot.dispose();
+    }
+  }
+
   close(): void {
     this.native?.program.dispose();
     this.snapshot?.dispose();
