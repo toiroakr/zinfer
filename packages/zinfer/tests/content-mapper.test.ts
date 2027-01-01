@@ -204,7 +204,15 @@ export const tree: Tree = { root: { name: "a", children: { b: { name: 1, childre
         unbundle,
         root: dir,
         logLevel: "silent",
-        dts: { dtsOnly: true, tsgo: { runExternalCode: true } },
+        dts: {
+          dtsOnly: true,
+          generator: "tsgo",
+          tsgo: {
+            runExternalCode: true,
+            // The installed "typescript" can be older than content mappers.
+            moduleUrl: import.meta.resolve("typescript-native"),
+          },
+        },
         deps: { dts: { alwaysBundle: ["zinfer/types"] } },
         ...(unbundle
           ? { plugins: [zinferTypes()] }
