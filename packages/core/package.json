@@ -19,7 +19,7 @@
     "test:api": "vitest run --config api-coverage.config.ts"
   },
   "dependencies": {
-    "glob": "^15.0.10",
+    "glob": "^15.0.11",
     "pathe": "^2.0.3",
     "typescript-native": "catalog:"
   },

@@ -153,6 +153,11 @@ describe("ValibotTypeExtractor - Generated TypeScript Declarations", () => {
   createSchemaTest(extractor, "basic-schema");
   createSchemaTest(
     extractor,
+    "nullable-reference-schema",
+    "should keep `| null` and `| undefined` when a named schema is wrapped in nullable()/nullish()/undefinedable()",
+  );
+  createSchemaTest(
+    extractor,
     "transform-schema",
     "should generate TypeScript declarations with transforms",
   );
@@ -170,6 +175,11 @@ describe("ValibotTypeExtractor - Generated TypeScript Declarations", () => {
     extractor,
     "intersection-schema",
     "should generate TypeScript declarations with intersections",
+  );
+  createSchemaTest(
+    extractor,
+    "union-inline-member-schema",
+    "should keep union members written inline next to named schemas",
   );
   createSchemaTest(extractor, "enum-schema", "should generate TypeScript declarations with enums");
 

@@ -12,7 +12,8 @@ than zinfer's method-chain style (`z.object({...}).optional()`), so it needs its
 - Extract `z.input<T>` / `z.output<T>` types as text from zod/mini schemas
 - Accurate type analysis using the TypeScript 7.1 native compiler API
 - Non-invasive: does not modify original source files
-- Works with both `import * as z from "zod/mini"` and named imports (`import { object, string } from "zod/mini"`)
+- Works with `import * as z from "zod/mini"`, `import { z } from "zod/mini"`, and named imports
+  (`import { object, string } from "zod/mini"`)
 - Handles circular references (`z.lazy()`, getter patterns)
 - Outputs `z.describe()` / `z.meta()` descriptions as TSDoc comments
 - Preserves branded types (`.brand()`)
@@ -260,7 +261,7 @@ zinfer-mini's v1 covers the schemas most codebases actually write:
 - Descriptions set via `.check(z.describe(...))`, `z.meta(...)`, or `.register(z.globalRegistry, {...})` -
   read from zod's shared `globalRegistry` at runtime, since (unlike classic zod) `ZodMiniType` has no
   `.meta()`/`.describe()` instance method of its own
-- Both `import * as z from "zod/mini"` and named imports, across all equivalent specifiers -
+- `import * as z from "zod/mini"`, `import { z } from "zod/mini"`, and named imports, across all equivalent specifiers -
   `zod/mini`, `zod/v4/mini`, `zod/v4-mini` (all subpaths of the `zod` package), and
   [`@zod/mini`](https://www.npmjs.com/package/@zod/mini), the standalone package some projects install
   instead (it's `export * from "zod/mini"` under the hood, and itself depends on `zod`, so it's supported

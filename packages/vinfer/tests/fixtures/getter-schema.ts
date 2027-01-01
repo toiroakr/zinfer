@@ -53,6 +53,22 @@ export const UndefinedableTreeSchema = v.object({
   },
 });
 
+// Getter-based recursive schemas whose collection elements are widened: the
+// field itself stays required and non-null.
+export const NullableElementTreeSchema = v.object({
+  value: v.string(),
+  get children() {
+    return v.array(v.nullable(NullableElementTreeSchema));
+  },
+});
+
+export const NullishElementRecordSchema = v.object({
+  value: v.string(),
+  get items() {
+    return v.record(v.string(), v.nullish(NullishElementRecordSchema));
+  },
+});
+
 // Schema with v.custom<Function>
 const functionSchema = v.custom<Function>((val) => typeof val === "function");
 

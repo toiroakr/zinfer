@@ -129,8 +129,18 @@ describe("ZodMiniTypeExtractor - Generated TypeScript Declarations", () => {
   );
   createSchemaTest(
     extractor,
+    "named-z-import-schema",
+    "should work with the namespace imported as `{ z }`",
+  );
+  createSchemaTest(
+    extractor,
     "standalone-mini-package-schema",
     "should work with the standalone @zod/mini package, not just zod's zod/mini subpath",
+  );
+  createSchemaTest(
+    extractor,
+    "union-inline-member-schema",
+    "should keep union members written inline next to named schemas",
   );
   createSchemaTest(
     extractor,
@@ -142,6 +152,11 @@ describe("ZodMiniTypeExtractor - Generated TypeScript Declarations", () => {
     extractor,
     "getter-schema",
     "should resolve an annotated getter-based recursive schema",
+  );
+  createSchemaTest(
+    extractor,
+    "nullable-reference-schema",
+    "should keep `| null` when a named schema is wrapped in nullable()/nullish()",
   );
   createSchemaTest(
     extractor,

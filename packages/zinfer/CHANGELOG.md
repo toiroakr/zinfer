@@ -1,5 +1,18 @@
 # zinfer
 
+## 0.5.10
+
+### Patch Changes
+
+- cc3ea5f: fix(deps): update dependency glob to ^15.0.3
+- 95637a8: fix(deps): update dependency glob to ^15.0.5
+- 9bc34b1: fix(deps): update dependency glob to ^15.0.7
+- 0418694: chore(deps): update typescript to v7.1.2
+- e9e2a45: fix(deps): update dependency glob to ^15.0.8
+- 85fa857: fix(deps): update dependency glob to ^15.0.9
+- 90d4689: fix(deps): update dependency glob to ^15.0.10
+- a0325e2: fix(deps): update dependency glob to ^15.0.11
+
 ## 0.5.9
 
 ### Patch Changes

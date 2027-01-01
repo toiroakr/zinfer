@@ -1,5 +1,20 @@
 # zinfer-mini
 
+## 0.2.8
+
+### Patch Changes
+
+- fcdd94d: Detect schemas in files that import the zod/mini namespace with `import { z } from "zod/mini"` (or an alias such as `import { z as zm }`), which were previously reported as having no zod/mini schemas.
+- e5b88d2: Keep `| null` in generated types when `z.nullable(...)` or `z.nullish(...)` wraps a named schema, such as `z.nullable(AddressSchema)`. It was previously dropped, leaving only `AddressInput`.
+- cc3ea5f: fix(deps): update dependency glob to ^15.0.3
+- 95637a8: fix(deps): update dependency glob to ^15.0.5
+- 9bc34b1: fix(deps): update dependency glob to ^15.0.7
+- 0418694: chore(deps): update typescript to v7.1.2
+- e9e2a45: fix(deps): update dependency glob to ^15.0.8
+- 85fa857: fix(deps): update dependency glob to ^15.0.9
+- 90d4689: fix(deps): update dependency glob to ^15.0.10
+- a0325e2: fix(deps): update dependency glob to ^15.0.11
+
 ## 0.2.7
 
 ### Patch Changes

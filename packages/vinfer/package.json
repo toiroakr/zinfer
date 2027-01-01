@@ -1,6 +1,6 @@
 {
   "name": "vinfer",
-  "version": "0.4.7",
+  "version": "0.4.8",
   "description": "Extract input/output types from Valibot schemas",
   "keywords": [
     "schema",
@@ -58,7 +58,7 @@
   },
   "dependencies": {
     "commander": "^15.1.0",
-    "glob": "^15.0.10",
+    "glob": "^15.0.11",
     "jiti": "^2.7.0",
     "pathe": "^2.0.3",
     "typescript-native": "catalog:"
