@@ -27,6 +27,11 @@ export interface UnionReferenceInfo {
   memberSchemas: string[];
   /** Whether the union also contains members that are not named schema references */
   hasInlineMembers: boolean;
+  /**
+   * Every member in source order, with `null` for one that is not a named schema
+   * reference. Undefined when a spread hides how many members there are.
+   */
+  orderedMembers?: (string | null)[];
   /** Whether this is a discriminated union */
   isDiscriminated: boolean;
   /** The discriminator key for discriminated unions */
@@ -169,7 +174,7 @@ export class SchemaReferenceAnalyzer {
 
     // Second arg is the array of schemas
     const schemasArg = args[1];
-    const { memberSchemas, hasInlineMembers } = this.extractSchemaArrayMembers(
+    const { memberSchemas, hasInlineMembers, orderedMembers } = this.extractSchemaArrayMembers(
       schemasArg,
       schemaNames,
       currentSchema,
@@ -182,6 +187,7 @@ export class SchemaReferenceAnalyzer {
     return {
       memberSchemas,
       hasInlineMembers,
+      orderedMembers,
       isDiscriminated: true,
       discriminatorKey,
     };
@@ -202,7 +208,7 @@ export class SchemaReferenceAnalyzer {
 
     // First arg is the array of schemas
     const schemasArg = args[0];
-    const { memberSchemas, hasInlineMembers } = this.extractSchemaArrayMembers(
+    const { memberSchemas, hasInlineMembers, orderedMembers } = this.extractSchemaArrayMembers(
       schemasArg,
       schemaNames,
       currentSchema,
@@ -215,6 +221,7 @@ export class SchemaReferenceAnalyzer {
     return {
       memberSchemas,
       hasInlineMembers,
+      orderedMembers,
       isDiscriminated: false,
     };
   }
@@ -226,25 +233,34 @@ export class SchemaReferenceAnalyzer {
     node: Node,
     schemaNames: Set<string>,
     currentSchema: string,
-  ): { memberSchemas: string[]; hasInlineMembers: boolean } {
+  ): Pick<UnionReferenceInfo, "memberSchemas" | "hasInlineMembers" | "orderedMembers"> {
     if (!Node.isArrayLiteralExpression(node)) {
       return { memberSchemas: [], hasInlineMembers: true };
     }
 
     const members: string[] = [];
+    const orderedMembers: (string | null)[] = [];
+    let hasSpread = false;
     let hasInlineMembers = false;
     for (const element of node.elements) {
       if (Node.isIdentifier(element)) {
         const name = element.getText();
         if (schemaNames.has(name) && name !== currentSchema) {
           members.push(name);
+          orderedMembers.push(name);
           continue;
         }
       }
       hasInlineMembers = true;
+      orderedMembers.push(null);
+      if (Node.isSpreadElement(element)) hasSpread = true;
     }
 
-    return { memberSchemas: members, hasInlineMembers };
+    return {
+      memberSchemas: members,
+      hasInlineMembers,
+      ...(hasSpread ? {} : { orderedMembers }),
+    };
   }
 
   /**
