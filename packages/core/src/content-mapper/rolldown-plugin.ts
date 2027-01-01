@@ -6,7 +6,7 @@ import { optionDiagnostics } from "./options.js";
 import { configCandidates, MappedProject } from "./project.js";
 
 export interface TypesPluginOptions {
-  /** The tsconfig that enables the content mapper. Default: `tsconfig.json`. */
+  /** The tsconfig that enables the content mapper, relative to the bundler's `cwd`. Default: `tsconfig.json`. */
   tsconfig?: string;
 }
 
@@ -15,6 +15,7 @@ type FileNames = string | ((chunk: any) => string);
 /** The part of Rolldown's plugin interface this plugin uses, so Rolldown need not be installed. */
 export interface TypesPlugin {
   name: string;
+  buildStart(options: { cwd?: string }): void;
   load: {
     filter: { id: RegExp };
     handler(
@@ -47,7 +48,7 @@ export function createTypesPlugin<TConfig extends InferConfig, TCLIOptions exten
   { tsconfig = "tsconfig.json" }: TypesPluginOptions = {},
 ): TypesPlugin {
   const { toolName } = bindings;
-  const configFileName = resolve(tsconfig);
+  let configFileName = resolve(tsconfig);
   const typesModule = new RegExp(`^.*[\\\\/]node_modules[\\\\/]${toolName}[\\\\/](?=types\\.)`);
 
   // Unbundled output mirrors source paths, and npm leaves `node_modules` out of a package.
@@ -65,6 +66,9 @@ export function createTypesPlugin<TConfig extends InferConfig, TCLIOptions exten
 
   return {
     name: `${toolName}:types`,
+    buildStart({ cwd }) {
+      if (cwd) configFileName = resolve(cwd, tsconfig);
+    },
     load: {
       filter: {
         id: new RegExp(`[\\\\/]node_modules[\\\\/]${toolName}[\\\\/]types\\.${toolName}\\.d\\.ts$`),

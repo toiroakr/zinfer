@@ -16,6 +16,34 @@ function nearestManifest(file: string): string | undefined {
   return undefined;
 }
 
+/** Manifests of the project's own files, whose `imports` and `exports` decide what a name resolves to. */
+export function ownManifests(programFiles: readonly string[]): string[] {
+  const dirs = new Map(
+    programFiles
+      .filter((file) => !file.includes("/node_modules/"))
+      .map((file) => [dirname(file), file]),
+  );
+  return [...new Set([...dirs.values()].map(nearestManifest))].filter(
+    (manifest) => manifest !== undefined,
+  );
+}
+
+/** Code a package's manifest names, for declarations that are kept apart from it. */
+function packageCode(manifest: string): string[] {
+  const targets: string[] = [];
+  const collect = (value: unknown): void => {
+    if (typeof value === "string") targets.push(resolve(dirname(manifest), value));
+    else if (value && typeof value === "object") Object.values(value).forEach(collect);
+  };
+  try {
+    const { main, module, exports } = JSON.parse(readFileSync(manifest, "utf8"));
+    collect([main, module, exports]);
+  } catch {
+    return [];
+  }
+  return targets.filter((file) => /\.[cm]?js$/.test(file) && isFile(file));
+}
+
 /**
  * Files that running the schema modules reads and their program does not
  * contain: JavaScript, JSON, and the code behind declaration files. A package
@@ -62,6 +90,7 @@ export function runtimeFiles(
     if (declaration) {
       const code = `${file.slice(0, declaration.index)}.${declaration[1]}js`;
       if (isFile(code)) add(code);
+      else if (manifest) packageCode(manifest).forEach(add);
       continue;
     }
     if (!SCRIPT.test(file)) continue;

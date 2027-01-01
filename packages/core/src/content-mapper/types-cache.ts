@@ -14,8 +14,12 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "pathe";
 import { fileURLToPath } from "node:url";
 
-/** Entries kept: one for each tsconfig and branch in use, roughly. */
+/** Entries kept for each project directory: one for each tsconfig and branch in use, roughly. */
 const MAX_ENTRIES = 20;
+
+function sha256(...parts: string[]): string {
+  return createHash("sha256").update(parts.join("\0")).digest("hex");
+}
 
 /**
  * Everything of the tool itself that output depends on.
@@ -52,35 +56,41 @@ function cacheDirectory(toolName: string, projectDir: string): string | undefine
 /** Generated types kept on disk, each under a hash of all that it was generated from. */
 export class TypesCache {
   private readonly dir: string | undefined;
+  /** Workspace packages can share a directory, and must not evict each other's entries. */
+  private readonly prefix: string;
 
   /** @param identity - Fingerprint of what the types depend on, other than the tool */
   constructor(
     toolName: string,
-    private readonly projectDir: string,
+    projectDir: string,
     private readonly identity: string,
   ) {
     this.dir = cacheDirectory(toolName, projectDir);
+    this.prefix = `${sha256(projectDir).slice(0, 16)}-`;
   }
 
   private entry(): string | undefined {
     if (!this.dir) return undefined;
-    const key = createHash("sha256")
-      .update([fingerprint(), this.projectDir, this.identity].join("\0"))
-      .digest("hex");
-    return join(this.dir, `${key}.ts`);
+    return join(this.dir, `${this.prefix}${sha256(fingerprint(), this.identity)}.ts`);
   }
 
   read(): string | undefined {
+    let file: string | undefined;
+    let text: string;
     try {
-      const file = this.entry();
+      file = this.entry();
       if (!file) return undefined;
-      const text = readFileSync(file, "utf8");
-      const now = new Date();
-      utimesSync(file, now, now);
-      return text;
+      text = readFileSync(file, "utf8");
     } catch {
       return undefined;
     }
+    try {
+      const now = new Date();
+      utimesSync(file, now, now);
+    } catch {
+      // Another user's entry, or a read-only directory.
+    }
+    return text;
   }
 
   /** Best effort: a cache that cannot be written only costs time. */
@@ -101,7 +111,7 @@ export class TypesCache {
 
   private prune(dir: string): void {
     const entries = readdirSync(dir)
-      .filter((name) => name.endsWith(".ts"))
+      .filter((name) => name.startsWith(this.prefix) && name.endsWith(".ts"))
       .map((name) => ({ file: join(dir, name), used: statSync(join(dir, name)).mtimeMs }))
       .sort((a, b) => b.used - a.used);
     for (const { file } of entries.slice(MAX_ENTRIES)) rmSync(file, { force: true });

@@ -206,10 +206,21 @@ export const tree: Tree = { root: { name: "a", children: { b: { name: 1, childre
         logLevel: "silent",
         dts: { dtsOnly: true, tsgo: { runExternalCode: true } },
         deps: { dts: { alwaysBundle: ["zinfer/types"] } },
-        plugins: [zinferTypes({ tsconfig: join(dir, "tsconfig.json") })],
+        ...(unbundle
+          ? { plugins: [zinferTypes()] }
+          : {
+              format: ["esm", "cjs"],
+              inputOptions: (options) => ({
+                ...options,
+                plugins: [options.plugins, zinferTypes()],
+              }),
+            }),
       });
       const files = readdirSync(join(dir, `dist-${unbundle}`), { recursive: true }) as string[];
-      const output = files.filter((file) => /\.d\.m?ts$/.test(file));
+      const output = files.filter((file) => /\.d\.[cm]ts$/.test(file));
+      for (const extension of unbundle ? [".d.mts"] : [".d.mts", ".d.cts"]) {
+        expect(output.some((file) => file.endsWith(extension))).toBe(true);
+      }
       const text = output.map((file) => readFileSync(join(dir, `dist-${unbundle}`, file), "utf8"));
       expect(text.join("\n")).toContain("name: string;");
       expect(text.join("\n")).not.toContain('zinfer/types"');

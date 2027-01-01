@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -13,13 +14,14 @@ import { Readable } from "node:stream";
 import { dirname, join } from "pathe";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CLIOptionsBase, CliBindings } from "../src/cli-runner.js";
+import { Project } from "../src/compiler.js";
 import type { InferConfig } from "../src/config-loader.js";
 import { createContentMapperHandlers } from "../src/content-mapper/handlers.js";
 import { mapperConfig, optionDiagnostics } from "../src/content-mapper/options.js";
 import { addImportExtensions } from "../src/content-mapper/project.js";
 import { ReopenSignal } from "../src/content-mapper/reopen-signal.js";
 import { serveJsonRpc } from "../src/content-mapper/rpc.js";
-import { toolFingerprint } from "../src/content-mapper/types-cache.js";
+import { toolFingerprint, TypesCache } from "../src/content-mapper/types-cache.js";
 
 let dir: string;
 beforeEach(() => {
@@ -333,6 +335,23 @@ describe("content mapper handlers", () => {
     expect((await transform()).text).toBe(`export type A = import("../../app/lib/x.js").X;`);
   });
 
+  it("leaves no compiler process behind", async () => {
+    write("src/a.ts", `export const A = "import('dep').X";`);
+    const quoted = {
+      ...bindings,
+      relativizeImportPaths: (content: string) => content.replaceAll("'", '"'),
+    };
+    const client = vi.spyOn(Project.prototype as any, "client");
+    const { open, transform } = setup("tsconfig.json", ["utf-16"], quoted);
+    await open();
+    client.mockClear();
+    await transform();
+    const projects = client.mock.contexts as unknown as { api: unknown }[];
+    expect(projects.length).toBeGreaterThan(0);
+    expect(projects.filter(({ api }) => api)).toEqual([]);
+    vi.restoreAllMocks();
+  });
+
   it("fingerprints the tool's code and its TypeScript version", () => {
     write("tool/index.js", "1");
     const manifest = write("ts/package.json", `{"version":"7.1.2"}`);
@@ -415,6 +434,50 @@ describe("content mapper handlers", () => {
         expect({ file, ...(await run(options)) }).toMatchObject({ file, generated: true });
         expect((await run(options)).generated).toBe(false);
       }
+    });
+
+    it("follows code kept apart from its declarations, and the manifest's imports", async () => {
+      write(
+        "linked/package.json",
+        `{"exports":{"types":"./types/index.d.ts","default":"./dist/index.js"}}`,
+      );
+      write("linked/types/index.d.ts", `export const linked: string;`);
+      write("linked/dist/index.js", `export const linked = "a";`);
+      write(
+        "src/a.ts",
+        `import { linked } from "../linked/types/index.js"; export const A = "string";`,
+      );
+      const options = { include: ["src/**/*.ts"], withDescriptions: true };
+      await run(options);
+      write("linked/dist/index.js", `export const linked = "b";`);
+      expect((await run(options)).generated).toBe(true);
+
+      write("package.json", `{"imports":{"#a":"./src/a.ts"}}`);
+      await run();
+      expect((await run()).generated).toBe(false);
+      write("package.json", `{"imports":{"#a":"./lib/role.ts"}}`);
+      expect((await run()).generated).toBe(true);
+    });
+
+    it("does not store types under files that changed while they were generated", async () => {
+      const original = readFileSync(join(dir, "src/a.ts"), "utf8");
+      extracted.mockImplementationOnce(() =>
+        write("src/a.ts", original.replace("string", "number")),
+      );
+      const { open, transform } = setup("tsconfig.json", ["utf-16"], counting);
+      await open();
+      expect((await transform()).text).toBe("export type A = number;");
+      write("src/a.ts", original);
+      expect(await run()).toEqual({ generated: true, text: "export type A = string;" });
+    });
+
+    it("keeps the entries of other projects that share the directory", () => {
+      const cache = (project: string, identity: string) =>
+        new TypesCache("infer", join(dir, project), identity);
+      cache("one", "x").write("one");
+      for (let i = 0; i < 30; i++) cache("two", String(i)).write("two");
+      expect(cache("one", "x").read()).toBe("one");
+      expect(readdirSync(join(dir, "node_modules/.cache/infer"))).toHaveLength(21);
     });
 
     it("keeps nothing when a schema could not be described, or when turned off", async () => {

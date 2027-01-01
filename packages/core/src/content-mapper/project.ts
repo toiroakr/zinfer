@@ -17,7 +17,7 @@ import type { ExtractResult } from "../types.js";
 import { importConfig } from "./config-importer.js";
 import { CACHE_OPTION, CONFIG_OPTION, mapperConfig } from "./options.js";
 import { bindPackageReferences } from "./package-references.js";
-import { runtimeFiles } from "./runtime-files.js";
+import { ownManifests, runtimeFiles } from "./runtime-files.js";
 import { TypesCache } from "./types-cache.js";
 
 export interface OpenProjectParams {
@@ -94,6 +94,8 @@ export class MappedProject<TConfig extends InferConfig, TCLIOptions extends CLIO
     /** Fingerprint of everything the generated types depend on. */
     readonly configIdentity: string,
     private readonly cache: TypesCache | undefined,
+    /** Whether what the cache's key was made from is still what the files hold. */
+    private readonly isCurrent: () => boolean,
   ) {}
 
   /**
@@ -141,17 +143,21 @@ export class MappedProject<TConfig extends InferConfig, TCLIOptions extends CLIO
               dependencies,
               (name, importer) => compiler.resolveModule(name, importer)?.resolvedFileName,
             )
-          : [],
+          : ownManifests(dependencies),
         ownOptions: compiler.getCompilerOptions(),
       };
     });
 
-    const contents = createHash("sha256").update(JSON.stringify(config));
-    for (const file of schemaFiles) contents.update(`\0${relative(projectDir, file)}`);
-    for (const file of [...dependencies, ...runtime].sort()) {
-      contents.update(`\0${relative(projectDir, file)}\0${readText(file)}`);
-    }
-    const dependencyHash = contents.digest("hex");
+    const inputFiles = [...dependencies, ...runtime].sort();
+    const hashInputs = (): string => {
+      const contents = createHash("sha256").update(JSON.stringify(config));
+      for (const file of schemaFiles) contents.update(`\0${relative(projectDir, file)}`);
+      for (const file of inputFiles) {
+        contents.update(`\0${relative(projectDir, file)}\0${readText(file)}`);
+      }
+      return contents.digest("hex");
+    };
+    const dependencyHash = hashInputs();
     const identify = (compilerOptions: object): string => {
       const {
         configFilePath: _,
@@ -175,14 +181,13 @@ export class MappedProject<TConfig extends InferConfig, TCLIOptions extends CLIO
         ...new Set([
           ...configFiles,
           // A dependency package changes by an install, which its content in the identity covers.
-          ...[...dependencies, ...runtime].filter(
-            (file) => !file.includes("/node_modules/") && existsSync(file),
-          ),
+          ...inputFiles.filter((file) => !file.includes("/node_modules/") && existsSync(file)),
         ]),
       ],
       identify(params.compilerOptions ?? {}),
       // Extraction reads the tsconfig itself, so flags given to a compiler make no difference to it.
       cached ? new TypesCache(bindings.toolName, projectDir, identify(ownOptions)) : undefined,
+      () => hashInputs() === dependencyHash,
     );
   }
 
@@ -195,15 +200,13 @@ export class MappedProject<TConfig extends InferConfig, TCLIOptions extends CLIO
     if (content === undefined) {
       const generated = await this.generate();
       content = generated.content;
-      if (generated.complete) this.cache?.write(content);
+      if (generated.complete && this.isCurrent()) this.cache?.write(content);
     }
     // Not cached: how imports are written also depends on what the mapped file's place resolves.
     const outputPath = resolve(realPath(dirname(mappedFile)), basename(mappedFile));
-    return bindPackageReferences(
-      this.bindings.relativizeImportPaths(addImportExtensions(content), outputPath),
-      outputPath,
-      this.programFiles,
-      this.compiler,
+    const text = this.bindings.relativizeImportPaths(addImportExtensions(content), outputPath);
+    return this.compiler.run(() =>
+      bindPackageReferences(text, outputPath, this.programFiles, this.compiler),
     );
   }
 

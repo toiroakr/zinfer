@@ -281,7 +281,13 @@ export default defineConfig({
 });
 ```
 
-The plugin reads the mapper's options from `tsconfig.json`; name another file with `zinferTypes({ tsconfig: "./tsconfig.build.json" })`. The published package then needs neither zinfer nor a content mapper.
+The plugin reads the mapper's options from `tsconfig.json`; name another file with `zinferTypes({ tsconfig: "./tsconfig.build.json" })`. tsdown leaves `plugins` out of the declaration build for CommonJS. If `format` includes `"cjs"`, add the plugin this way instead:
+
+```typescript
+inputOptions: (options) => ({ ...options, plugins: [options.plugins, zinferTypes()] }),
+```
+
+The published package then needs neither zinfer nor a content mapper.
 
 ### Cache
 
