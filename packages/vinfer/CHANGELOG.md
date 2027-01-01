@@ -1,5 +1,14 @@
 # vinfer
 
+## 0.4.9
+
+### Patch Changes
+
+- d2c4961: Keep every member of a union that mixes exported schemas with members written inline. `z.union([CatSchema, DogSchema, z.string()])` was previously generated as `CatInput | DogInput`, without `string`.
+- 328148c: Keep `| null` in generated types when a nullable wrapper is applied to a named schema, such as `AddressSchema.nullable()` or `v.nullable(AddressSchema)`, and `| undefined` for `v.undefinedable(AddressSchema)`. They were previously dropped, leaving only `AddressInput`. In vinfer, `v.record(v.string(), v.nullable(AddressSchema))` now keeps them on the record's values too, and a recursive getter such as `v.array(v.nullable(SelfSchema))` puts `| null` on the elements instead of the array. In zinfer, `.array()` is also no longer dropped after another method, as in `AddressSchema.describe("...").array()`.
+- c0aa329: Add a TypeScript 7.1 content mapper. With `"contentMappers": [{ "package": "zinfer" }]` in `tsconfig.json`, `import type { User } from "zinfer/types"` (`zinfer-mini/types`, `vinfer/types`) gives the types of the schemas that the configuration file includes, with no generated files.
+- 1308ac2: Keep the content mapper's types in `node_modules/.cache`, so type checks after the first do not generate them again, and add a Rolldown plugin (`zinferTypes` from `zinfer/rolldown`, `zinferMiniTypes` from `zinfer-mini/rolldown`, `vinferTypes` from `vinfer/rolldown`) that puts the types of `zinfer/types` into bundled declarations. Schemas can also take types from `#` imports of their `package.json`.
+
 ## 0.4.8
 
 ### Patch Changes
