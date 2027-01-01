@@ -19,6 +19,7 @@ import { mapperConfig, optionDiagnostics } from "../src/content-mapper/options.j
 import { addImportExtensions } from "../src/content-mapper/project.js";
 import { ReopenSignal } from "../src/content-mapper/reopen-signal.js";
 import { serveJsonRpc } from "../src/content-mapper/rpc.js";
+import { toolFingerprint } from "../src/content-mapper/types-cache.js";
 
 let dir: string;
 beforeEach(() => {
@@ -314,6 +315,117 @@ describe("content mapper handlers", () => {
     symlinkSync(join(dir, "real/dep"), join(dir, "node_modules/dep"), "dir");
     await open();
     expect((await transform()).text).toBe(`export type A = import("dep").X;`);
+  });
+
+  it("points a # import of the project at its file", async () => {
+    write("app/package.json", `{"type":"module","imports":{"#lib/*":"./lib/*.ts"}}`);
+    write("app/lib/x.ts", `export interface X { x: 1 }`);
+    write(
+      "app/src/a.ts",
+      `import type { X } from "#lib/x"; export const A = "import('#lib/x').X"; export type Y = X;`,
+    );
+    const quoted = {
+      ...bindings,
+      relativizeImportPaths: (content: string) => content.replaceAll("'", '"'),
+    };
+    const { open, transform } = setup("app/tsconfig.json", ["utf-16"], quoted);
+    await open();
+    expect((await transform()).text).toBe(`export type A = import("../../app/lib/x.js").X;`);
+  });
+
+  it("fingerprints the tool's code and its TypeScript version", () => {
+    write("tool/index.js", "1");
+    const manifest = write("ts/package.json", `{"version":"7.1.2"}`);
+    const fingerprints = [toolFingerprint(join(dir, "tool"), manifest)];
+    write("tool/index.js", "2");
+    fingerprints.push(toolFingerprint(join(dir, "tool"), manifest));
+    write("ts/package.json", `{"version":"7.1.3"}`);
+    fingerprints.push(toolFingerprint(join(dir, "tool"), manifest));
+    expect(new Set(fingerprints).size).toBe(3);
+  });
+
+  describe("cache", () => {
+    const extracted = vi.fn();
+    let described: string[] | undefined;
+    const counting = {
+      ...bindings,
+      createExtractor: () => {
+        extracted();
+        return bindings.createExtractor();
+      },
+      createDescriptionExtractor: () => ({
+        extractDescriptions: async (_: string, names: string[]) =>
+          new Map((described ?? names).map((name) => [name, { fields: [] }])),
+      }),
+    } as unknown as typeof bindings;
+    /** Whether a new mapper process would generate the types, and what it answers. */
+    async function run(options?: Record<string, unknown>, compilerOptions = "{}") {
+      extracted.mockClear();
+      const { open, transform } = setup("tsconfig.json", ["utf-16"], counting);
+      write("tsconfig.json", compilerOptions);
+      await open(options);
+      const { text } = await transform();
+      return { generated: extracted.mock.calls.length > 0, text };
+    }
+
+    beforeEach(() => {
+      described = undefined;
+      mkdirSync(join(dir, "node_modules"));
+      write("lib/role.ts", `export type Role = 1;`);
+      write("src/a.ts", `import type { Role } from "../lib/role"; export const A = "string";`);
+    });
+
+    it("reuses types across processes until something they depend on changes", async () => {
+      const first = await run();
+      expect(first.generated).toBe(true);
+      expect(await run()).toEqual({ generated: false, text: first.text });
+
+      write("lib/role.ts", `export type Role = 2;`);
+      expect((await run()).generated).toBe(true);
+      write("src/a.ts", `import type { Role } from "../lib/role"; export const A = "number";`);
+      expect(await run()).toEqual({ generated: true, text: "export type A = number;" });
+      write("src/b.ts", `export const B = "string";`);
+      expect((await run()).text).toContain("export type B = string;");
+      expect((await run({ include: ["src/**/*.ts"], suffix: "X" })).generated).toBe(true);
+      expect((await run(undefined, `{"compilerOptions":{"strict":false}}`)).generated).toBe(true);
+      expect((await run()).generated).toBe(false);
+    });
+
+    it("follows the code that describing the schemas runs", async () => {
+      const options = { include: ["src/**/*.ts"], withDescriptions: true };
+      write("lib/text.js", `import data from "./data.json"; export const text = data;`);
+      write("lib/data.json", `"a"`);
+      write("node_modules/plain/package.json", `{"name":"plain","version":"1.0.0"}`);
+      write("node_modules/plain/index.js", "");
+      write("linked/index.d.ts", `export const linked: string;`);
+      write("linked/index.js", `export const linked = "a";`);
+      write(
+        "src/a.ts",
+        `import { text } from "../lib/text.js"; import "plain"; import { linked } from "../linked/index.js"; export const A = "string";`,
+      );
+      await run(options);
+      expect((await run(options)).generated).toBe(false);
+      for (const [file, content] of [
+        ["lib/text.js", `import data from "./data.json"; export const text = data + 1;`],
+        ["lib/data.json", `"b"`],
+        ["node_modules/plain/package.json", `{"name":"plain","version":"1.0.1"}`],
+        ["linked/index.js", `export const linked = "b";`],
+      ]) {
+        write(file, content);
+        expect({ file, ...(await run(options)) }).toMatchObject({ file, generated: true });
+        expect((await run(options)).generated).toBe(false);
+      }
+    });
+
+    it("keeps nothing when a schema could not be described, or when turned off", async () => {
+      const options = { include: ["src/**/*.ts"], withDescriptions: true };
+      described = [];
+      await run(options);
+      described = undefined;
+      expect((await run(options)).generated).toBe(true);
+      expect((await run(options)).generated).toBe(false);
+      expect((await run({ ...options, cache: false })).generated).toBe(true);
+    });
   });
 
   it("names the schema file that cannot be read", async () => {

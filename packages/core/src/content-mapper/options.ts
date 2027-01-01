@@ -22,7 +22,14 @@ const MAPPER_OPTIONS = {
 /** Option naming the config file to read instead of the one next to tsconfig.json. */
 export const CONFIG_OPTION = "config";
 
-const OPTIONS: Record<string, OptionType> = { [CONFIG_OPTION]: "string", ...MAPPER_OPTIONS };
+/** Option that turns off keeping generated types on disk. */
+export const CACHE_OPTION = "cache";
+
+const OPTIONS: Record<string, OptionType> = {
+  [CONFIG_OPTION]: "string",
+  [CACHE_OPTION]: "boolean",
+  ...MAPPER_OPTIONS,
+};
 const OPTION_DIAGNOSTIC_CODE = 2;
 
 export interface OptionDiagnostic {

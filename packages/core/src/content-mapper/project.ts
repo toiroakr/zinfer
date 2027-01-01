@@ -15,8 +15,10 @@ import { FileResolver } from "../file-resolver.js";
 import { getErrorMessage } from "../logger.js";
 import type { ExtractResult } from "../types.js";
 import { importConfig } from "./config-importer.js";
-import { CONFIG_OPTION, mapperConfig } from "./options.js";
+import { CACHE_OPTION, CONFIG_OPTION, mapperConfig } from "./options.js";
 import { bindPackageReferences } from "./package-references.js";
+import { runtimeFiles } from "./runtime-files.js";
+import { TypesCache } from "./types-cache.js";
 
 export interface OpenProjectParams {
   configFileName: string;
@@ -91,6 +93,7 @@ export class MappedProject<TConfig extends InferConfig, TCLIOptions extends CLIO
     readonly watchedFiles: string[],
     /** Fingerprint of everything the generated types depend on. */
     readonly configIdentity: string,
+    private readonly cache: TypesCache | undefined,
   ) {}
 
   /**
@@ -127,18 +130,39 @@ export class MappedProject<TConfig extends InferConfig, TCLIOptions extends CLIO
     };
     const schemaFiles = await findSchemaFiles(search);
     const compiler = new Project({ tsConfigFilePath: tsconfigPath });
-    const dependencies = compiler.run(() => compiler.getProgramFileNames(schemaFiles));
+    const cached = options[CACHE_OPTION] !== false;
+    const { dependencies, runtime, ownOptions } = compiler.run(() => {
+      const dependencies = compiler.getProgramFileNames(schemaFiles);
+      return {
+        dependencies,
+        // Descriptions come from running the schemas, not from their types.
+        runtime: config.withDescriptions
+          ? runtimeFiles(
+              dependencies,
+              (name, importer) => compiler.resolveModule(name, importer)?.resolvedFileName,
+            )
+          : [],
+        ownOptions: compiler.getCompilerOptions(),
+      };
+    });
 
-    const {
-      configFilePath: _,
-      runExternalCode: __,
-      ...compilerOptions
-    } = params.compilerOptions ?? {};
-    const identity = createHash("sha256").update(JSON.stringify([config, compilerOptions]));
-    for (const file of schemaFiles) identity.update(`\0${relative(projectDir, file)}`);
-    for (const file of [...dependencies].sort()) {
-      identity.update(`\0${relative(projectDir, file)}\0${readText(file)}`);
+    const contents = createHash("sha256").update(JSON.stringify(config));
+    for (const file of schemaFiles) contents.update(`\0${relative(projectDir, file)}`);
+    for (const file of [...dependencies, ...runtime].sort()) {
+      contents.update(`\0${relative(projectDir, file)}\0${readText(file)}`);
     }
+    const dependencyHash = contents.digest("hex");
+    const identify = (compilerOptions: object): string => {
+      const {
+        configFilePath: _,
+        runExternalCode: __,
+        ...rest
+      } = compilerOptions as Record<string, unknown>;
+      return createHash("sha256")
+        .update(JSON.stringify([dependencyHash, rest]))
+        .digest("hex");
+    };
+
     return new MappedProject(
       bindings,
       tsconfigPath,
@@ -151,10 +175,14 @@ export class MappedProject<TConfig extends InferConfig, TCLIOptions extends CLIO
         ...new Set([
           ...configFiles,
           // A dependency package changes by an install, which its content in the identity covers.
-          ...dependencies.filter((file) => !file.includes("/node_modules/") && existsSync(file)),
+          ...[...dependencies, ...runtime].filter(
+            (file) => !file.includes("/node_modules/") && existsSync(file),
+          ),
         ]),
       ],
-      identity.digest("hex"),
+      identify(params.compilerOptions ?? {}),
+      // Extraction reads the tsconfig itself, so flags given to a compiler make no difference to it.
+      cached ? new TypesCache(bindings.toolName, projectDir, identify(ownOptions)) : undefined,
     );
   }
 
@@ -163,6 +191,24 @@ export class MappedProject<TConfig extends InferConfig, TCLIOptions extends CLIO
    * @param mappedFile - File the module stands for, which relative imports start from
    */
   async generateTypes(mappedFile: string): Promise<string> {
+    let content = this.cache?.read();
+    if (content === undefined) {
+      const generated = await this.generate();
+      content = generated.content;
+      if (generated.complete) this.cache?.write(content);
+    }
+    // Not cached: how imports are written also depends on what the mapped file's place resolves.
+    const outputPath = resolve(realPath(dirname(mappedFile)), basename(mappedFile));
+    return bindPackageReferences(
+      this.bindings.relativizeImportPaths(addImportExtensions(content), outputPath),
+      outputPath,
+      this.programFiles,
+      this.compiler,
+    );
+  }
+
+  /** @returns The module with absolute import paths, and whether every schema could be described. */
+  private async generate(): Promise<{ content: string; complete: boolean }> {
     const { bindings, config, schemaFiles } = this;
     const extractor = bindings.createExtractor(this.tsconfigPath);
     const descriptions = config.withDescriptions
@@ -174,13 +220,27 @@ export class MappedProject<TConfig extends InferConfig, TCLIOptions extends CLIO
       generatedSchemaNames: config.schemas && new Set(config.schemas),
     };
     const results: ExtractResult[] = [];
+    let complete = true;
     const declared = new Map<string, { file: string; result: ExtractResult }>();
     for (const file of schemaFiles) {
       let found: ExtractResult[];
       try {
         found = getFilteredResults(extractor, file, config.schemas, context);
         if (descriptions && found.length > 0) {
-          found = await addDescriptionsToResults(descriptions, file, found);
+          const exported = found.filter(
+            ({ isExported, importedFrom }) => isExported && !importedFrom,
+          );
+          found = await addDescriptionsToResults(
+            {
+              async extractDescriptions(path, names) {
+                const described = await descriptions.extractDescriptions(path, names);
+                complete &&= exported.every(({ schemaName }) => described.has(schemaName));
+                return described;
+              },
+            },
+            file,
+            found,
+          );
         }
       } catch (error) {
         throw new Error(`${relative(this.search.baseDir, file)}: ${getErrorMessage(error)}`, {
@@ -220,13 +280,7 @@ export class MappedProject<TConfig extends InferConfig, TCLIOptions extends CLIO
       },
       config,
     );
-    const outputPath = resolve(realPath(dirname(mappedFile)), basename(mappedFile));
-    return bindPackageReferences(
-      bindings.relativizeImportPaths(addImportExtensions(content), outputPath),
-      outputPath,
-      this.programFiles,
-      this.compiler,
-    );
+    return { content, complete };
   }
 }
 
