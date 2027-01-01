@@ -25,7 +25,7 @@ export interface CLIOptions extends CLIOptionsBase {
   brandStrategy?: "zod-import" | "local-symbol";
 }
 
-const bindings: CliBindings<ZinferConfig, CLIOptions> = {
+export const bindings: CliBindings<ZinferConfig, CLIOptions> = {
   toolName: "zinfer",
   errorMessages: zinferErrorMessages,
 
@@ -33,8 +33,8 @@ const bindings: CliBindings<ZinferConfig, CLIOptions> = {
     return new ZodTypeExtractor(tsconfigPath);
   },
 
-  createDescriptionExtractor(tsconfigPath) {
-    return new DescriptionExtractor({ tsconfigPath });
+  createDescriptionExtractor(tsconfigPath, options) {
+    return new DescriptionExtractor({ tsconfigPath, fresh: options?.fresh });
   },
 
   mergeCliExtra(merged, cli) {

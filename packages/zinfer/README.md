@@ -12,6 +12,7 @@ A tool to extract TypeScript input/output types from Zod schemas.
 - Outputs `.describe()` as TSDoc comments
 - Supports branded types via `.brand()`
 - Configuration file support (`zinfer.config.ts`, `package.json`)
+- [Content mapper](#content-mapper-typescript-71) for TypeScript 7.1+: import types from `zinfer/types`, with no generated files
 
 ## Schema API compatibility
 
@@ -220,6 +221,56 @@ Config file resolution order:
 5. `zinfer` field in `package.json`
 
 CLI options take precedence over config file settings.
+
+## Content Mapper (TypeScript 7.1+)
+
+zinfer also ships a TypeScript [content mapper](https://www.typescriptlang.org/docs/handbook/content-mappers/implementation.html). It gives you the types the CLI would write without generating any file: import them from `zinfer/types`, and TypeScript asks zinfer for them while it type-checks.
+
+The mapper reads your [configuration file](#configuration-file) by itself: the one next to `tsconfig.json`, or else in a parent directory up to the package root. `include` names the schema files:
+
+```typescript
+// zinfer.config.ts
+import { defineConfig } from "zinfer";
+
+export default defineConfig({
+  include: ["src/**/*.schema.ts"],
+  suffix: "Schema",
+  mergeSame: true,
+});
+```
+
+Enable the mapper in `tsconfig.json`:
+
+```jsonc
+{
+  "compilerOptions": {/* ... */},
+  "contentMappers": [{ "package": "zinfer" }],
+}
+```
+
+Then import the types, always with `import type`, since the module does not exist at runtime:
+
+```typescript
+import type { User } from "zinfer/types";
+```
+
+Type-check with `tsc --runExternalCode`; without the flag, TypeScript does not start content mappers. Editors start them once you trust the workspace.
+
+### Options
+
+The mapper uses `include`, `exclude`, `schemas`, `inputOnly`, `outputOnly`, `mergeSame`, `suffix`, `inputSuffix`, `outputSuffix`, `map`, `withDescriptions`, `inlineTypeReferences`, and `brandStrategy` from the configuration file, and ignores the settings about writing files. You can also set them in `tsconfig.json`, where they take precedence, or name another configuration file with `config`:
+
+```jsonc
+"contentMappers": [{ "package": "zinfer", "options": { "config": "./config/zinfer.config.ts" } }]
+```
+
+### Notes
+
+- `zinfer/types` holds the types of all included files, as `--outFile` does, so two files cannot export different schemas of the same name. The mapper reports the two files if they do.
+- Each `tsconfig.json` gets its own `zinfer/types`.
+- Changes to the configuration file, to schema files and to everything they import are picked up in watch mode and editors once saved, as are new schema files.
+- `withDescriptions` runs your schema modules, as it does in the CLI. A description in a JavaScript ES module is read once, so restart the TypeScript server after changing it.
+- Declarations emitted for a library keep `import ... from "zinfer/types"`, which its consumers cannot resolve. Generate files with the CLI for types that are part of a published API.
 
 ## Output Examples
 

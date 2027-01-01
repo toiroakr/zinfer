@@ -80,10 +80,24 @@ export interface ConfigLoaderOptions {
 }
 
 /**
+ * How `ConfigLoader.load` treats the file it discovers.
+ */
+export interface ConfigLoadOptions {
+  /** Rethrow read/parse failures instead of warning and continuing with no configuration. */
+  throwOnError?: boolean;
+  /**
+   * Imports a config module in place of Node, which evaluates a module only
+   * once: the content mapper outlives edits. Resolves to the configuration.
+   */
+  importConfig?: (configPath: string) => Promise<unknown>;
+}
+
+/**
  * Loads configuration from config file or package.json.
  */
 export class ConfigLoader<TConfig extends InferConfig = InferConfig> {
-  private readonly configFiles: readonly string[];
+  /** Config filenames looked for, in order. */
+  readonly configFiles: readonly string[];
 
   constructor(private readonly options: ConfigLoaderOptions) {
     this.configFiles = [
@@ -100,12 +114,15 @@ export class ConfigLoader<TConfig extends InferConfig = InferConfig> {
    * @param cwd - Directory to search for config files
    * @returns Configuration and config file path (if found)
    */
-  async load(cwd: string = process.cwd()): Promise<ConfigLoadResult<TConfig>> {
+  async load(
+    cwd: string = process.cwd(),
+    options?: ConfigLoadOptions,
+  ): Promise<ConfigLoadResult<TConfig>> {
     // Try config files first
     for (const configFile of this.configFiles) {
       const configPath = resolve(cwd, configFile);
       if (existsSync(configPath)) {
-        const config = await this.loadConfigFile(configPath);
+        const config = await this.loadConfigFile(configPath, options);
         return { config, configPath };
       }
     }
@@ -113,7 +130,7 @@ export class ConfigLoader<TConfig extends InferConfig = InferConfig> {
     // Try package.json
     const packageJsonPath = resolve(cwd, "package.json");
     if (existsSync(packageJsonPath)) {
-      const config = await this.loadFromPackageJson(packageJsonPath);
+      const config = await this.loadFromPackageJson(packageJsonPath, options);
       if (config) {
         return { config, configPath: packageJsonPath };
       }
@@ -131,7 +148,10 @@ export class ConfigLoader<TConfig extends InferConfig = InferConfig> {
    *   configuration here would produce wrong output for a path the caller
    *   named explicitly.
    */
-  async loadFrom(configPath: string): Promise<ConfigLoadResult<TConfig>> {
+  async loadFrom(
+    configPath: string,
+    options?: Pick<ConfigLoadOptions, "importConfig">,
+  ): Promise<ConfigLoadResult<TConfig>> {
     const resolvedPath = resolve(configPath);
     if (!existsSync(resolvedPath)) {
       throw new Error(`Config file not found: ${resolvedPath}`);
@@ -143,7 +163,7 @@ export class ConfigLoader<TConfig extends InferConfig = InferConfig> {
     }
 
     return {
-      config: await this.loadConfigFile(resolvedPath, { throwOnError: true }),
+      config: await this.loadConfigFile(resolvedPath, { ...options, throwOnError: true }),
       configPath: resolvedPath,
     };
   }
@@ -156,11 +176,9 @@ export class ConfigLoader<TConfig extends InferConfig = InferConfig> {
    * where silently continuing with no configuration would produce wrong output;
    * not used for auto-discovered well-known filenames, where a config file is optional.
    */
-  private async loadConfigFile(
-    configPath: string,
-    options?: { throwOnError?: boolean },
-  ): Promise<TConfig> {
+  private async loadConfigFile(configPath: string, options?: ConfigLoadOptions): Promise<TConfig> {
     try {
+      if (options?.importConfig) return (await options.importConfig(configPath)) as TConfig;
       const fileUrl = pathToFileURL(configPath).href;
       const module = await import(fileUrl);
       return module.default || module;

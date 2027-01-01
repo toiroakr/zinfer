@@ -252,14 +252,30 @@ export class Project {
     return this.native;
   }
 
-  resolveModule(moduleName: string, containingFile: string) {
+  resolveModule(moduleName: string, containingFile: string, mode?: 1 | 99) {
     const resolver = this.client().createModuleResolver(this.getCompilerOptions());
     try {
-      return resolver.resolveModuleName(moduleName, dirname(containingFile), undefined, {
+      return resolver.resolveModuleName(moduleName, dirname(containingFile), mode, {
         snapshot: this.snapshot,
       }).resolvedModule;
     } finally {
       resolver.dispose();
+    }
+  }
+
+  /** Every file a program with the given root files reads, dependency packages included. */
+  getProgramFileNames(rootFiles: string[]): string[] {
+    if (rootFiles.length === 0) return [];
+    const snapshot = this.client().createSnapshot({
+      createPrograms: [{ rootFiles, compilerOptions: this.getCompilerOptions() }],
+    });
+    try {
+      const { program } = snapshot.getProject(snapshot.operation.createdPrograms![0].id)!;
+      const fileNames = [...program.getSourceFileNames()];
+      program.dispose();
+      return fileNames;
+    } finally {
+      snapshot.dispose();
     }
   }
 

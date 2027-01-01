@@ -22,6 +22,11 @@ export interface SchemaDescription {
 export interface DescriptionExtractorOptions {
   /** Path to tsconfig.json for resolving path aliases */
   tsconfigPath?: string;
+  /**
+   * Evaluate schema modules again on every extraction. A process that outlives
+   * an edit (the content mapper) would otherwise keep the first evaluation.
+   */
+  fresh?: boolean;
 }
 
 /**
@@ -38,7 +43,7 @@ export class DescriptionExtractor {
   /** jiti instances keyed by the nearest package.json path (so each module's subpath imports resolve correctly). */
   private jitiCache = new Map<string, Jiti>();
 
-  constructor(options?: DescriptionExtractorOptions) {
+  constructor(private readonly options?: DescriptionExtractorOptions) {
     this.tsconfigAliases = options?.tsconfigPath ? this.loadPathAliases(options.tsconfigPath) : {};
   }
 
@@ -67,6 +72,7 @@ export class DescriptionExtractor {
     const jiti = createJiti(import.meta.url, {
       ...(Object.keys(alias).length ? { alias } : {}),
       interopDefault: false,
+      moduleCache: !this.options?.fresh,
     });
 
     this.jitiCache.set(cacheKey, jiti);

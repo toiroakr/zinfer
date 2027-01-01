@@ -88,7 +88,11 @@ export interface CliBindings<TConfig extends InferConfig, TCLIOptions extends CL
   errorMessages: ErrorMessages;
 
   createExtractor(tsconfigPath?: string): ExtractorLike;
-  createDescriptionExtractor(tsconfigPath?: string): DescriptionExtractorLike;
+  /** `fresh` re-evaluates schema modules instead of reusing ones this process already loaded. */
+  createDescriptionExtractor(
+    tsconfigPath?: string,
+    options?: { fresh?: boolean },
+  ): DescriptionExtractorLike;
 
   /** Copies any adapter-specific CLI options onto `merged` (e.g. zinfer's `--brand-strategy`). */
   mergeCliExtra(merged: TConfig, cli: TCLIOptions): void;
@@ -547,7 +551,7 @@ export async function runCLI<TConfig extends InferConfig, TCLIOptions extends CL
 /**
  * Adds extracted descriptions to extraction results.
  */
-async function addDescriptionsToResults(
+export async function addDescriptionsToResults(
   descriptionExtractor: DescriptionExtractorLike,
   filePath: string,
   results: ExtractResult[],
@@ -573,7 +577,7 @@ async function addDescriptionsToResults(
  * Gets extraction results, filtering by schema names if specified.
  * Only extracts schemas that actually exist in the file.
  */
-function getFilteredResults(
+export function getFilteredResults(
   extractor: ExtractorLike,
   filePath: string,
   schemaFilter?: string[],
@@ -721,7 +725,7 @@ function mergeCliWithConfig<TConfig extends InferConfig, TCLIOptions extends CLI
  * Validates CLI options for conflicts and invalid values.
  * @throws InvalidOptionError if any validation fails
  */
-function validateOptions<TConfig extends InferConfig, TCLIOptions extends CLIOptionsBase>(
+export function validateOptions<TConfig extends InferConfig, TCLIOptions extends CLIOptionsBase>(
   config: TConfig,
   bindings: CliBindings<TConfig, TCLIOptions>,
 ): void {
@@ -792,7 +796,7 @@ function validateOptions<TConfig extends InferConfig, TCLIOptions extends CLIOpt
 /**
  * Creates a NameMapper from config.
  */
-function createNameMapper(config: InferConfig): NameMapper {
+export function createNameMapper(config: InferConfig): NameMapper {
   const mappingOptions: NameMappingOptions = {};
 
   if (config.suffix) {

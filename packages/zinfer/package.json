@@ -20,11 +20,23 @@
   },
   "files": [
     "bin",
-    "dist"
+    "dist",
+    "types.d.ts",
+    "types.zinfer"
   ],
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./types": {
+      "types": "./types.d.ts"
+    },
+    "./*": "./*"
+  },
   "publishConfig": {
     "access": "public",
     "provenance": true
@@ -60,5 +72,18 @@
   },
   "peerDependencies": {
     "zod": ">=4.3.0"
+  },
+  "typescript": {
+    "contentMapper": {
+      "compilerOptions": [],
+      "dynamicConfig": true,
+      "exec": [
+        "node",
+        "dist/content-mapper.js"
+      ],
+      "extensions": [
+        ".zinfer"
+      ]
+    }
   }
 }
