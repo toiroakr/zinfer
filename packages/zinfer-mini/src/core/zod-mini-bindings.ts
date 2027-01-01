@@ -37,8 +37,9 @@ const ZOD_MODULE_PATTERN = /^zod(\/.*)?$/;
 /**
  * Resolves how a source file refers to zod/mini's exports.
  *
- * zod/mini is used either through a namespace import (`import * as z from
- * "zod/mini"` - the style its docs recommend) or through named imports
+ * zod/mini is used either through its namespace (`import * as z from
+ * "zod/mini"` - the style its docs recommend - or the equivalent
+ * `import { z } from "zod/mini"`) or through named imports
  * (`import { object, string } from "zod/mini"` - common since tree-shaking a
  * bundle down is the entire point of zod/mini). Every AST analyzer needs to
  * recognize both, so the binding resolution lives here.
@@ -93,6 +94,11 @@ export class ZodMiniBindings {
       for (const namedImport of compiler.getNamedImports(importDecl)) {
         const exportName = compiler.getName(namedImport);
         const localName = compiler.getAliasNode(namedImport)?.getText() ?? exportName;
+        // zod/mini also exports its whole namespace as `z`.
+        if (exportName === "z") {
+          namespaceAliases.add(localName);
+          continue;
+        }
         namedImports.set(localName, exportName);
       }
     }

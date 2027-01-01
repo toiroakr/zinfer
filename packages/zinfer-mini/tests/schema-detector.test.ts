@@ -39,6 +39,44 @@ it("detects current Mini schema builders and nested namespaces", () => {
   ]);
 });
 
+it.each(["zod/mini", "zod/v4/mini", "zod/v4-mini", "@zod/mini"])(
+  "detects schemas built through the `z` export of %s",
+  (specifier) => {
+    using project = new Project();
+    const file = project.createSourceFile(
+      "named-z.ts",
+      `
+    import { z, string } from "${specifier}";
+    import { z as zm } from "${specifier}";
+    export const Direct = z.object({ name: z.string() });
+    export const Nested = z.iso.datetime();
+    export const Aliased = zm.optional(zm.string());
+    export const Annotated: z.ZodMiniType<string> = createSchema();
+    export const Named = string();
+  `,
+    );
+    expect(new SchemaDetector().getSchemaNames(file)).toEqual([
+      "Direct",
+      "Nested",
+      "Aliased",
+      "Annotated",
+      "Named",
+    ]);
+  },
+);
+
+it("does not treat the `z` export of classic zod as zod/mini", () => {
+  using project = new Project();
+  const file = project.createSourceFile(
+    "classic-z.ts",
+    `
+    import { z } from "zod";
+    export const Classic = z.string();
+  `,
+  );
+  expect(new SchemaDetector().getSchemaNames(file)).toEqual([]);
+});
+
 it("does not detect a standalone z.properties() call as a schema", () => {
   using project = new Project();
   const file = project.createSourceFile(
