@@ -33,6 +33,8 @@ export interface SchemaExpressionRef {
   isNullable: boolean;
   /** Whether the reference's value type includes `undefined` without the key being optional (`v.undefinedable()`) */
   isUndefinedable: boolean;
+  /** What wrappers between the collection and the reference add to its element type */
+  elementNullish?: Set<"null" | "undefined">;
 }
 
 /**
@@ -78,13 +80,22 @@ export function analyzeSchemaExpression(
   let isOptional = false;
   let isNullable = false;
   let isUndefinedable = false;
+  const elementNullish = new Set<"null" | "undefined">();
   let current = unwrapExpression(node);
 
   for (;;) {
     if (Node.isIdentifier(current)) {
       const name = current.getText();
       if (!isCandidateRef(name)) return null;
-      return { refSchema: name, isArray, isRecord, isOptional, isNullable, isUndefinedable };
+      return {
+        refSchema: name,
+        isArray,
+        isRecord,
+        isOptional,
+        isNullable,
+        isUndefinedable,
+        ...(elementNullish.size > 0 ? { elementNullish } : {}),
+      };
     }
 
     if (!Node.isCallExpression(current)) return null;
@@ -96,6 +107,15 @@ export function analyzeSchemaExpression(
 
     if (VALIBOT_OPTIONAL_WRAPPERS.has(callName)) {
       if (args.length === 0) return null;
+      // Below a collection the wrapper widens the element, not the field.
+      if (isArray || isRecord) {
+        if (VALIBOT_NULLABLE_WRAPPERS.has(callName)) elementNullish.add("null");
+        if (callName !== "nullable" && callName !== "exactOptional") {
+          elementNullish.add("undefined");
+        }
+        current = unwrapExpression(args[0]);
+        continue;
+      }
       if (VALIBOT_OPTIONAL_KEY_WRAPPERS.has(callName)) isOptional = true;
       if (VALIBOT_NULLABLE_WRAPPERS.has(callName)) isNullable = true;
       if (VALIBOT_UNDEFINEDABLE_WRAPPERS.has(callName)) isUndefinedable = true;

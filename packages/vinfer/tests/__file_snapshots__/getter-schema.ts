@@ -64,6 +64,30 @@ export type UndefinedableTreeOutput = {
   children: UndefinedableTreeOutput[] | undefined;
 };
 
+export type NullableElementTreeInput = {
+  value: string;
+  children: (NullableElementTreeInput | null)[];
+};
+
+export type NullableElementTreeOutput = {
+  value: string;
+  children: (NullableElementTreeOutput | null)[];
+};
+
+export type NullishElementRecordInput = {
+  value: string;
+  items: {
+    [x: string]: NullishElementRecordInput | null | undefined;
+  };
+};
+
+export type NullishElementRecordOutput = {
+  value: string;
+  items: {
+    [x: string]: NullishElementRecordOutput | null | undefined;
+  };
+};
+
 export type CallbackInput = {
   name: string;
   callback: Function;

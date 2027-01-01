@@ -15,6 +15,8 @@ export interface SchemaReferenceInfo {
   isRecord: boolean;
   /** Whether optional */
   isOptional: boolean;
+  /** Whether the value type includes `null` */
+  isNullable: boolean;
 }
 
 /**
@@ -512,6 +514,7 @@ export class SchemaReferenceAnalyzer {
     let isArray = false;
     let isRecord = false;
     let isOptional = false;
+    let isNullable = false;
     let refSchema: string | null = null;
 
     // Unwrap method chains
@@ -524,7 +527,11 @@ export class SchemaReferenceAnalyzer {
         const base = expr.expression;
 
         if (method === "optional" || method === "nullable") {
-          isOptional = true;
+          // Below an array this widens the element, which has no place to go
+          // next to the named reference, so leave it inlined.
+          if (isArray) return null;
+          if (method === "optional") isOptional = true;
+          else isNullable = true;
           current = base;
           continue;
         }
@@ -535,15 +542,7 @@ export class SchemaReferenceAnalyzer {
         }
 
         if (method === "array") {
-          if (Node.isIdentifier(base) && base.getText() !== "z") {
-            // SchemaName.array()
-            const name = base.getText();
-            if (schemaNames.has(name) && name !== currentSchema) {
-              isArray = true;
-              refSchema = name;
-              break;
-            }
-          } else if (Node.isIdentifier(base) && base.getText() === "z") {
+          if (Node.isIdentifier(base) && base.getText() === "z") {
             // z.array(SchemaName)
             const args = current.arguments;
             if (args.length > 0 && Node.isIdentifier(args[0])) {
@@ -554,7 +553,11 @@ export class SchemaReferenceAnalyzer {
                 break;
               }
             }
+            return null;
           }
+          // Nested arrays have no place to put the named reference either.
+          if (isArray) return null;
+          isArray = true;
           current = base;
           continue;
         }
@@ -594,6 +597,7 @@ export class SchemaReferenceAnalyzer {
       isArray,
       isRecord,
       isOptional,
+      isNullable,
     };
   }
 }

@@ -811,7 +811,7 @@ export class ValibotTypeExtractor {
     refTypeStr: string,
     refTypeName: string,
   ): string {
-    const { fieldPath, isArray, isRecord } = ref;
+    const { fieldPath, isArray, isRecord, isUndefinedable } = ref;
 
     // Build the replacement type
     let replacement = refTypeName;
@@ -874,6 +874,22 @@ export class ValibotTypeExtractor {
         // Preserve readonly prefix for arrays
         if (isArray && currentValue.startsWith("readonly ")) {
           replacement = `readonly ${replacement}`;
+        }
+
+        // The printed value decides, not the AST: this can be another field of
+        // the same name. A member that belongs to the referenced schema itself
+        // is already part of its name, and an optional key implies `undefined`.
+        const printed = trailingNullishMembers(currentValue);
+        const own = trailingNullishMembers(isArray || isRecord ? "" : refTypeStr);
+        if (printed.has("null") && !own.has("null")) {
+          replacement = `${replacement} | null`;
+        }
+        if (
+          printed.has("undefined") &&
+          !own.has("undefined") &&
+          (isUndefinedable || !pattern.endsWith("?: "))
+        ) {
+          replacement = `${replacement} | undefined`;
         }
 
         return typeStr.substring(0, valueStart) + replacement + typeStr.substring(endIdx);
@@ -1594,4 +1610,12 @@ export class ValibotTypeExtractor {
  */
 function hasDeclaredName(raw: RawSchemaType | undefined): boolean {
   return raw?.isExported === true || raw?.declaredLocally === true;
+}
+
+/**
+ * Collects the `null` and `undefined` members a printed type ends in.
+ */
+function trailingNullishMembers(typeStr: string): Set<string> {
+  const suffix = /(?:(?:^|\|)\s*(?:null|undefined)\s*)+$/.exec(typeStr.trim());
+  return new Set(suffix?.[0].match(/null|undefined/g));
 }

@@ -153,6 +153,11 @@ describe("ValibotTypeExtractor - Generated TypeScript Declarations", () => {
   createSchemaTest(extractor, "basic-schema");
   createSchemaTest(
     extractor,
+    "nullable-reference-schema",
+    "should keep `| null` and `| undefined` when a named schema is wrapped in nullable()/nullish()/undefinedable()",
+  );
+  createSchemaTest(
+    extractor,
     "transform-schema",
     "should generate TypeScript declarations with transforms",
   );

@@ -5,7 +5,7 @@ import { describe, it, expectTypeOf } from "vitest";
 import type * as v from "valibot";
 
 // --- getter-schema ---
-import { TreeNodeSchema as GetterSchemaTreeNodeSchema, NestedRecordSchema as GetterSchemaNestedRecordSchema, NullableTreeSchema as GetterSchemaNullableTreeSchema, NullishTreeSchema as GetterSchemaNullishTreeSchema, NullableOptionalTreeSchema as GetterSchemaNullableOptionalTreeSchema, UndefinedableTreeSchema as GetterSchemaUndefinedableTreeSchema, CallbackSchema as GetterSchemaCallbackSchema } from "../fixtures/getter-schema";
+import { TreeNodeSchema as GetterSchemaTreeNodeSchema, NestedRecordSchema as GetterSchemaNestedRecordSchema, NullableTreeSchema as GetterSchemaNullableTreeSchema, NullishTreeSchema as GetterSchemaNullishTreeSchema, NullableOptionalTreeSchema as GetterSchemaNullableOptionalTreeSchema, UndefinedableTreeSchema as GetterSchemaUndefinedableTreeSchema, NullableElementTreeSchema as GetterSchemaNullableElementTreeSchema, NullishElementRecordSchema as GetterSchemaNullishElementRecordSchema, CallbackSchema as GetterSchemaCallbackSchema } from "../fixtures/getter-schema";
 import type {
   TreeNodeInput as GetterSchemaTreeNodeInput,
   TreeNodeOutput as GetterSchemaTreeNodeOutput,
@@ -19,6 +19,10 @@ import type {
   NullableOptionalTreeOutput as GetterSchemaNullableOptionalTreeOutput,
   UndefinedableTreeInput as GetterSchemaUndefinedableTreeInput,
   UndefinedableTreeOutput as GetterSchemaUndefinedableTreeOutput,
+  NullableElementTreeInput as GetterSchemaNullableElementTreeInput,
+  NullableElementTreeOutput as GetterSchemaNullableElementTreeOutput,
+  NullishElementRecordInput as GetterSchemaNullishElementRecordInput,
+  NullishElementRecordOutput as GetterSchemaNullishElementRecordOutput,
   CallbackInput as GetterSchemaCallbackInput,
   CallbackOutput as GetterSchemaCallbackOutput,
 } from "./getter-schema";
@@ -71,6 +75,22 @@ describe("Type equality tests", () => {
 
     it("UndefinedableTreeSchema output matches v.InferOutput", () => {
       expectTypeOf<GetterSchemaUndefinedableTreeOutput>().toEqualTypeOf<v.InferOutput<typeof GetterSchemaUndefinedableTreeSchema>>();
+    });
+
+    it("NullableElementTreeSchema input matches v.InferInput", () => {
+      expectTypeOf<GetterSchemaNullableElementTreeInput>().toEqualTypeOf<v.InferInput<typeof GetterSchemaNullableElementTreeSchema>>();
+    });
+
+    it("NullableElementTreeSchema output matches v.InferOutput", () => {
+      expectTypeOf<GetterSchemaNullableElementTreeOutput>().toEqualTypeOf<v.InferOutput<typeof GetterSchemaNullableElementTreeSchema>>();
+    });
+
+    it("NullishElementRecordSchema input matches v.InferInput", () => {
+      expectTypeOf<GetterSchemaNullishElementRecordInput>().toEqualTypeOf<v.InferInput<typeof GetterSchemaNullishElementRecordSchema>>();
+    });
+
+    it("NullishElementRecordSchema output matches v.InferOutput", () => {
+      expectTypeOf<GetterSchemaNullishElementRecordOutput>().toEqualTypeOf<v.InferOutput<typeof GetterSchemaNullishElementRecordSchema>>();
     });
 
     it("CallbackSchema input matches v.InferInput", () => {
