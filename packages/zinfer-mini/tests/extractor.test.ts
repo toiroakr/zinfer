@@ -129,6 +129,11 @@ describe("ZodMiniTypeExtractor - Generated TypeScript Declarations", () => {
   );
   createSchemaTest(
     extractor,
+    "named-z-import-schema",
+    "should work with the namespace imported as `{ z }`",
+  );
+  createSchemaTest(
+    extractor,
     "standalone-mini-package-schema",
     "should work with the standalone @zod/mini package, not just zod's zod/mini subpath",
   );
