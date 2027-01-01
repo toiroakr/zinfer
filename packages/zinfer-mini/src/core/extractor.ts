@@ -689,7 +689,7 @@ export class ZodMiniTypeExtractor {
     refTypeStr: string,
     refTypeName: string,
   ): string {
-    const { fieldPath, isArray, isRecord } = ref;
+    const { fieldPath, isArray, isRecord, isNullable } = ref;
 
     const best = this.findReferenceOccurrence(typeStr, fieldPath, refTypeStr);
     if (!best) return typeStr;
@@ -710,6 +710,11 @@ export class ZodMiniTypeExtractor {
     // Preserve readonly prefix for arrays
     if (isArray && currentValue.startsWith("readonly ")) {
       replacement = `readonly ${replacement}`;
+    }
+
+    // An inlined schema may already carry its own `null`
+    if (isNullable && !/\|\s*null$/.test(replacement)) {
+      replacement = `${replacement} | null`;
     }
 
     return typeStr.substring(0, valueStart) + replacement + typeStr.substring(valueEnd);
