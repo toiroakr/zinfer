@@ -124,7 +124,7 @@ export class Project {
     return (this.api ??= new API());
   }
 
-  private getCompilerOptions(): RawCompilerOptions {
+  getCompilerOptions(): RawCompilerOptions {
     return (this.options ??= this.config.tsConfigFilePath
       ? this.client().parseConfigFile(resolve(this.config.tsConfigFilePath)).options
       : {
@@ -135,6 +135,20 @@ export class Project {
           skipLibCheck: true,
           ...this.config.compilerOptions,
         });
+  }
+
+  /** The tsconfig's content with what it inherits through `extends`. */
+  getRawConfig(): Record<string, unknown> {
+    const { tsConfigFilePath } = this.config;
+    if (!tsConfigFilePath) return {};
+    try {
+      return this.client().parseConfigFile(resolve(tsConfigFilePath)).raw as Record<
+        string,
+        unknown
+      >;
+    } finally {
+      if (this.sessionDepth === 0) this.close();
+    }
   }
 
   parseSource(fileName: string, text: string): ast.SourceFile {

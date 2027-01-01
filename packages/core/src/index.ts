@@ -66,3 +66,8 @@ export {
 export * from "./compiler.js";
 
 export { serveContentMapper } from "./content-mapper/index.js";
+export {
+  createTypesPlugin,
+  type TypesPlugin,
+  type TypesPluginOptions,
+} from "./content-mapper/rolldown-plugin.js";

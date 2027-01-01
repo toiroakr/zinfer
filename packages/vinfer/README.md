@@ -259,13 +259,42 @@ The mapper uses `include`, `exclude`, `schemas`, `inputOnly`, `outputOnly`, `mer
 "contentMappers": [{ "package": "vinfer", "options": { "config": "./config/vinfer.config.ts" } }]
 ```
 
+### Published declarations
+
+Types of a published API have to be part of its declaration files. Add the plugin from `vinfer/rolldown` to a build with [rolldown-plugin-dts](https://github.com/sxzz/rolldown-plugin-dts), which [tsdown](https://tsdown.dev) includes:
+
+```typescript
+// tsdown.config.ts
+import { defineConfig } from "tsdown";
+import { vinferTypes } from "vinfer/rolldown";
+
+export default defineConfig({
+  entry: "src/index.ts",
+  plugins: [vinferTypes()],
+  dts: { tsgo: { runExternalCode: true } },
+  deps: { dts: { alwaysBundle: ["vinfer/types"] } },
+});
+```
+
+The plugin reads the mapper's options from `tsconfig.json`; name another file with `vinferTypes({ tsconfig: "./tsconfig.build.json" })`. tsdown leaves `plugins` out of the declaration build for CommonJS. If `format` includes `"cjs"`, add the plugin this way instead:
+
+```typescript
+inputOptions: (options) => ({ ...options, plugins: [options.plugins, vinferTypes()] }),
+```
+
+The published package then needs neither vinfer nor a content mapper.
+
+### Cache
+
+Generated types are kept in `node_modules/.cache/vinfer`, so a later type check, editor start or build reuses them until the configuration, a schema, something the schemas import, vinfer or TypeScript changes. With `withDescriptions`, descriptions that depend on anything else, such as an environment variable, are not noticed: set `"cache": false` in the mapper's `options`, or delete the directory.
+
 ### Notes
 
 - `vinfer/types` holds the types of all included files, as `--outFile` does, so two files cannot export different schemas of the same name. The mapper reports the two files if they do.
 - Each `tsconfig.json` gets its own `vinfer/types`.
 - Changes to the configuration file, to schema files and to everything they import are picked up in watch mode and editors once saved, as are new schema files.
 - `withDescriptions` runs your schema modules, as it does in the CLI. A description in a JavaScript ES module is read once, so restart the TypeScript server after changing it.
-- Declarations emitted for a library keep `import ... from "vinfer/types"`, which its consumers cannot resolve. Generate files with the CLI for types that are part of a published API.
+- Declarations that `tsc` emits for a library keep `import ... from "vinfer/types"`, which its consumers cannot resolve. Bundle them as described in [Published declarations](#published-declarations).
 
 ## Output Examples
 

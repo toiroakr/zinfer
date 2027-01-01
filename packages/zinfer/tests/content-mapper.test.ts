@@ -12,14 +12,24 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "pathe";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { build } from "tsdown";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { zinferTypes } from "../src/rolldown.js";
 
 const packageDir = resolve(import.meta.dirname, "..");
 const tsc = join(packageDir, "node_modules/typescript-native/bin/tsc");
+const mapperFromSource = [
+  join(packageDir, "node_modules/jiti/lib/jiti-cli.mjs"),
+  join(packageDir, "src/content-mapper.ts"),
+];
 const manifest = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8"));
 
 let root: string;
 let dir: string;
+// TypeScript gives a mapper 5 seconds to start, which transpiling it can take on a busy machine.
+beforeAll(() => {
+  spawnSync(execPath, mapperFromSource, { input: "" });
+}, 60_000);
 beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), "zinfer-mapper-")));
   dir = join(root, "app");
@@ -36,11 +46,7 @@ beforeEach(() => {
       typescript: {
         contentMapper: {
           ...contentMapper,
-          exec: [
-            execPath,
-            join(packageDir, "node_modules/jiti/lib/jiti-cli.mjs"),
-            join(packageDir, "src/content-mapper.ts"),
-          ],
+          exec: [execPath, ...mapperFromSource],
         },
       },
     }),
@@ -106,6 +112,7 @@ describe("content mapper", () => {
       extensions: [".zinfer"],
     });
     expect(manifest.files).toEqual(expect.arrayContaining(["dist", "types.d.ts", "types.zinfer"]));
+    expect(manifest.exports["./rolldown"].default).toBe("./dist/rolldown.js");
   });
 
   it("types an import of zinfer/types, and follows edits of what the schemas use", () => {
@@ -177,6 +184,61 @@ export const tree: Tree = { root: { name: "a", children: { b: { name: 1, childre
     );
     expect(typeCheck()).toMatch(/^src\/main\.ts\(3,\d+\): error TS2322[^\n]*\n$/);
   }, 60_000);
+
+  it("puts the types into bundled declarations", async () => {
+    configure({ include: ["src/schemas.ts"], suffix: "Schema", mergeSame: true });
+    const tsconfig = JSON.parse(readFileSync(join(dir, "tsconfig.json"), "utf8"));
+    delete tsconfig.compilerOptions.outDir;
+    delete tsconfig.compilerOptions.rootDir;
+    write("tsconfig.json", JSON.stringify(tsconfig));
+    write(
+      "src/schemas.ts",
+      `import { z } from "zod"; export const UserSchema = z.object({ name: z.string() });`,
+    );
+    write(
+      "src/index.ts",
+      `import type { User } from "zinfer/types"; export const user = (): User => ({ name: "a" });`,
+    );
+    for (const unbundle of [true, false]) {
+      await build({
+        config: false,
+        cwd: dir,
+        entry: "src/index.ts",
+        outDir: `dist-${unbundle}`,
+        unbundle,
+        root: dir,
+        logLevel: "silent",
+        dts: {
+          dtsOnly: true,
+          generator: "tsgo",
+          tsgo: {
+            runExternalCode: true,
+            // The installed "typescript" can be older than content mappers.
+            moduleUrl: import.meta.resolve("typescript-native"),
+          },
+        },
+        deps: { dts: { alwaysBundle: ["zinfer/types"] } },
+        ...(unbundle
+          ? { plugins: [zinferTypes()] }
+          : {
+              format: ["esm", "cjs"],
+              inputOptions: (options) => ({
+                ...options,
+                plugins: [options.plugins, zinferTypes()],
+              }),
+            }),
+      });
+      const files = readdirSync(join(dir, `dist-${unbundle}`), { recursive: true }) as string[];
+      const output = files.filter((file) => /\.d\.[cm]ts$/.test(file));
+      for (const extension of unbundle ? [".d.mts"] : [".d.mts", ".d.cts"]) {
+        expect(output.some((file) => file.endsWith(extension))).toBe(true);
+      }
+      const text = output.map((file) => readFileSync(join(dir, `dist-${unbundle}`, file), "utf8"));
+      expect(text.join("\n")).toContain("name: string;");
+      expect(text.join("\n")).not.toContain('zinfer/types"');
+      expect(files.join("\n")).not.toContain("node_modules");
+    }
+  });
 
   it("explains a missing include", () => {
     configure({});

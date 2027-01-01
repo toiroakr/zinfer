@@ -11,13 +11,21 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "pathe";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 const packageDir = resolve(import.meta.dirname, "..");
 const tsc = join(packageDir, "node_modules/typescript-native/bin/tsc");
+const mapperFromSource = [
+  join(packageDir, "node_modules/jiti/lib/jiti-cli.mjs"),
+  join(packageDir, "src/content-mapper.ts"),
+];
 const manifest = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8"));
 
 let dir: string;
+// TypeScript gives a mapper 5 seconds to start, which transpiling it can take on a busy machine.
+beforeAll(() => {
+  spawnSync(execPath, mapperFromSource, { input: "" });
+}, 60_000);
 beforeEach(() => {
   dir = realpathSync(mkdtempSync(join(tmpdir(), "vinfer-mapper-")));
   // The real manifest, except that the mapper runs from source so no build is needed.
@@ -31,11 +39,7 @@ beforeEach(() => {
       typescript: {
         contentMapper: {
           ...contentMapper,
-          exec: [
-            execPath,
-            join(packageDir, "node_modules/jiti/lib/jiti-cli.mjs"),
-            join(packageDir, "src/content-mapper.ts"),
-          ],
+          exec: [execPath, ...mapperFromSource],
         },
       },
     }),

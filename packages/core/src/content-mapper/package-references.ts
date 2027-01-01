@@ -5,13 +5,15 @@ import type { Project } from "../compiler.js";
 const RESOLUTION_MODES = [99, 1] as const;
 
 const REFERENCE = /(\bfrom |\bimport\()"([^"\\]+)"/g;
-const PACKAGE_NAME = /^(?:@[\w.~-]+\/)?[\w~-][\w.~-]*(?:\/|$)/;
+/** A package name, or a `#` name from the `imports` of the project's `package.json`. */
+const PACKAGE_NAME = /^(?:#|(?:@[\w.~-]+\/)?[\w~-][\w.~-]*(?:\/|$))/;
 
 /**
  * Points references to packages at the declarations the schemas use.
  *
  * The generated module stands for a file inside the tool's own package, where a
- * package name can resolve to another copy than in the project, or to nothing.
+ * package name can resolve to another copy than in the project, or to nothing,
+ * and a `#` name to nothing at all.
  *
  * @param outputPath - File the content stands for
  * @param programFiles - Files the schemas' program consists of
