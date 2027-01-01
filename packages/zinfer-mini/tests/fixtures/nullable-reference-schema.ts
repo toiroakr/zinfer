@@ -17,6 +17,8 @@ const ProfileSchema = z.object({
 
 const NullableProfileSchema = z.nullable(z.object({ home: AddressSchema }));
 
+export const NullableCodeSchema = z.nullable(z.string());
+
 export const NullableReferenceSchema = z.object({
   plain: AddressSchema,
   optional: z.optional(AddressSchema),
@@ -30,4 +32,28 @@ export const NullableReferenceSchema = z.object({
   nullableUnion: z.nullable(ContactSchema),
   nullableLocal: z.nullable(ProfileSchema),
   alreadyNullableLocal: z.nullable(NullableProfileSchema),
+  code: NullableCodeSchema,
+  nullableCode: z.nullable(NullableCodeSchema),
+  nullableCodeRecord: z.nullable(z.record(z.string(), NullableCodeSchema)),
 });
+
+/** The same field name is nullable at one level and not at another. */
+export const SameFieldNameSchema = z.object({
+  shipping: z.object({ address: AddressSchema }),
+  address: z.nullable(AddressSchema),
+});
+
+export const NoLongerNullableSchema = z.extend(
+  z.object({ address: z.nullable(AddressSchema), note: z.string() }),
+  { address: AddressSchema },
+);
+
+export const BecomesNullableSchema = z.extend(
+  z.object({ address: AddressSchema, note: z.string() }),
+  { address: z.nullable(AddressSchema) },
+);
+
+export const VariantSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("draft"), address: z.nullable(AddressSchema) }),
+  z.object({ type: z.literal("sent"), address: AddressSchema }),
+]);

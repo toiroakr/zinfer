@@ -26,6 +26,10 @@ export type ContactOutput = {
   phone: string;
 };
 
+export type NullableCodeInput = string | null;
+
+export type NullableCodeOutput = string | null;
+
 export type NullableReferenceInput = {
   plain: AddressInput;
   optional?: AddressInput;
@@ -48,6 +52,11 @@ export type NullableReferenceInput = {
   } | null;
   alreadyNullableLocal: {
     home: AddressInput;
+  } | null;
+  code: NullableCodeInput;
+  nullableCode: NullableCodeInput;
+  nullableCodeRecord: {
+    [x: string]: NullableCodeInput;
   } | null;
 };
 
@@ -74,4 +83,65 @@ export type NullableReferenceOutput = {
   alreadyNullableLocal: {
     home: AddressOutput;
   } | null;
+  code: NullableCodeOutput;
+  nullableCode: NullableCodeOutput;
+  nullableCodeRecord: {
+    [x: string]: NullableCodeOutput;
+  } | null;
+};
+
+export type SameFieldNameInput = {
+  shipping: {
+    address: AddressInput;
+  };
+  address: {
+    city: string;
+    floor?: number | undefined;
+  } | null;
+};
+
+export type SameFieldNameOutput = {
+  shipping: {
+    address: AddressOutput;
+  };
+  address: {
+    city: string;
+    floor: number;
+  } | null;
+};
+
+export type NoLongerNullableInput = {
+  note: string;
+  address: AddressInput;
+};
+
+export type NoLongerNullableOutput = {
+  note: string;
+  address: AddressOutput;
+};
+
+export type BecomesNullableInput = {
+  note: string;
+  address: AddressInput | null;
+};
+
+export type BecomesNullableOutput = {
+  note: string;
+  address: AddressOutput | null;
+};
+
+export type VariantInput = {
+  type: "draft";
+  address: AddressInput | null;
+} | {
+  type: "sent";
+  address: AddressInput;
+};
+
+export type VariantOutput = {
+  type: "draft";
+  address: AddressOutput | null;
+} | {
+  type: "sent";
+  address: AddressOutput;
 };

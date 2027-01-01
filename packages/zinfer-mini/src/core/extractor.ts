@@ -100,6 +100,18 @@ interface LocalTypeReference {
 }
 
 /**
+ * A printed field value that a schema reference can be written over.
+ */
+interface ReferenceOccurrence {
+  valueStart: number;
+  valueEnd: number;
+  currentValue: string;
+  /** Whether the value is a bare `any`/`unknown` rather than an expanded type. */
+  isPlaceholder: boolean;
+  printedArray: boolean;
+}
+
+/**
  * Extracts input and output types from zod/mini schemas using TypeScript Compiler API.
  */
 export class ZodMiniTypeExtractor {
@@ -694,7 +706,7 @@ export class ZodMiniTypeExtractor {
     const best = this.findReferenceOccurrence(typeStr, fieldPath, refTypeStr);
     if (!best) return typeStr;
 
-    const { valueStart, valueEnd, currentValue, printedArray } = best;
+    const { valueStart, valueEnd, currentValue, isPlaceholder, printedArray } = best;
 
     // Build the replacement type from what the reference's AST says, falling
     // back to what the printed placeholder said when the AST is less specific.
@@ -712,8 +724,13 @@ export class ZodMiniTypeExtractor {
       replacement = `readonly ${replacement}`;
     }
 
-    // An inlined schema may already carry its own `null`
-    if (isNullable && !/\|\s*null$/.test(replacement)) {
+    // The printed value decides, not the AST alone: `best` can be another field
+    // of the same name. A `null` that belongs to the referenced schema itself is
+    // already part of its name, and a bare placeholder may have absorbed it.
+    const addsNull = isPlaceholder
+      ? isNullable
+      : endsWithNull(currentValue) && (isArray || isRecord || !endsWithNull(refTypeStr));
+    if (addsNull) {
       replacement = `${replacement} | null`;
     }
 
@@ -728,16 +745,12 @@ export class ZodMiniTypeExtractor {
     typeStr: string,
     fieldPath: string,
     refTypeStr: string,
-  ):
-    | { valueStart: number; valueEnd: number; currentValue: string; printedArray: boolean }
-    | undefined {
+  ): ReferenceOccurrence | undefined {
     // Anchored the same way getter-resolver.ts's findFieldValue is: without
     // this, a search for e.g. "id" would also match inside "someId: ", since
     // the field name alone is not required to start at a field boundary.
     const pattern = new RegExp(`(?:^|[{;|(]\\s*)${escapeRegExp(fieldPath)}\\??: `, "g");
-    let best:
-      | { valueStart: number; valueEnd: number; currentValue: string; printedArray: boolean }
-      | undefined;
+    let best: ReferenceOccurrence | undefined;
     let bestScore = 0;
 
     for (const match of typeStr.matchAll(pattern)) {
@@ -773,7 +786,13 @@ export class ZodMiniTypeExtractor {
 
       if (score > bestScore) {
         bestScore = score;
-        best = { valueStart, valueEnd, currentValue, printedArray: placeholder?.[1] === "[]" };
+        best = {
+          valueStart,
+          valueEnd,
+          currentValue,
+          isPlaceholder: placeholder !== null,
+          printedArray: placeholder?.[1] === "[]",
+        };
       }
     }
 
@@ -1835,6 +1854,13 @@ function findReferenceValueEnd(typeStr: string, valueStart: number): number {
   }
 
   return index;
+}
+
+/**
+ * Checks whether a printed type ends in a `null` member, ignoring `undefined`.
+ */
+function endsWithNull(typeStr: string): boolean {
+  return /(?:^|\|)\s*null(?:\s*\|\s*undefined)*$/.test(typeStr.trim());
 }
 
 /**
