@@ -18,13 +18,17 @@ const packageDir = resolve(import.meta.dirname, "..");
 const tsc = join(packageDir, "node_modules/typescript-native/bin/tsc");
 const manifest = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8"));
 
+let root: string;
 let dir: string;
 beforeEach(() => {
-  dir = realpathSync(mkdtempSync(join(tmpdir(), "zinfer-mapper-")));
+  root = realpathSync(mkdtempSync(join(tmpdir(), "zinfer-mapper-")));
+  dir = join(root, "app");
+  // Linked from elsewhere, where "zod" does not resolve, as an isolated install can have it.
+  const store = "../store/node_modules/zinfer";
   // The real manifest, except that the mapper runs from source so no build is needed.
   const { contentMapper } = manifest.typescript;
   write(
-    "node_modules/zinfer/package.json",
+    `${store}/package.json`,
     JSON.stringify({
       name: manifest.name,
       version: manifest.version,
@@ -41,7 +45,11 @@ beforeEach(() => {
       },
     }),
   );
-  write("node_modules/zinfer/types.zinfer", readFileSync(join(packageDir, "types.zinfer"), "utf8"));
+  for (const file of ["types.d.ts", "types.zinfer"]) {
+    write(`${store}/${file}`, readFileSync(join(packageDir, file), "utf8"));
+  }
+  mkdirSync(join(dir, "node_modules"), { recursive: true });
+  symlinkSync(join(dir, store), join(dir, "node_modules/zinfer"), "dir");
   symlinkSync(
     realpathSync(join(packageDir, "node_modules/zod")),
     join(dir, "node_modules/zod"),
@@ -49,7 +57,7 @@ beforeEach(() => {
   );
 });
 afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true });
 });
 
 function write(path: string, content: string): void {
@@ -97,7 +105,7 @@ describe("content mapper", () => {
       exec: ["node", "dist/content-mapper.js"],
       extensions: [".zinfer"],
     });
-    expect(manifest.files).toEqual(expect.arrayContaining(["dist", "types.zinfer"]));
+    expect(manifest.files).toEqual(expect.arrayContaining(["dist", "types.d.ts", "types.zinfer"]));
   });
 
   it("types an import of zinfer/types, and follows edits of what the schemas use", () => {
@@ -112,6 +120,7 @@ describe("content mapper", () => {
       "src/user.schema.ts",
       `import { z } from "zod";
 import type { Role } from "./role.js";
+(globalThis as any).process.stdout.write("not for the mapper's output");
 export const UserSchema = z.object({
   name: z.string().describe("Full name"),
   id: z.string().brand<"Id">(),
@@ -122,8 +131,13 @@ export const DateSchema = z.object({ at: z.string().transform((s) => new Date(s)
     );
     write(
       "src/main.ts",
-      `import type { UserInput, Role, DateInput, DateOutput } from "zinfer/types";
+      `import type { z } from "zod";
+import type { UserInput, UserOutput, Role, DateInput, DateOutput } from "zinfer/types";
+import type { UserSchema } from "./user.schema.js";
 export const user: UserInput = { name: "a", id: "b" };
+export const branded = (output: z.output<typeof UserSchema>): UserOutput => output;
+// @ts-expect-error a brand is not a plain string
+export const unbranded: UserOutput["id"] = "b";
 export const role: Role = { role: { admin: true } };
 export const date = (input: DateInput): DateOutput => ({ at: new Date(input.at) });
 `,
@@ -133,7 +147,7 @@ export const date = (input: DateInput): DateOutput => ({ at: new Date(input.at) 
     expect(readdirSync(join(dir, "out")).filter((name) => name.includes("types"))).toEqual([]);
 
     write("src/role.ts", `export interface Role { admin: "yes" }`);
-    expect(typeCheck()).toMatch(/^src\/main\.ts\(3,\d+\): error TS2322[^\n]*\n$/);
+    expect(typeCheck()).toMatch(/^src\/main\.ts\(8,\d+\): error TS2322[^\n]*\n$/);
   }, 60_000);
 
   it("shares a recursive type between schema modules", () => {

@@ -40,7 +40,9 @@ beforeEach(() => {
       },
     }),
   );
-  write("node_modules/vinfer/types.vinfer", readFileSync(join(packageDir, "types.vinfer"), "utf8"));
+  for (const file of ["types.d.ts", "types.vinfer"]) {
+    write(`node_modules/vinfer/${file}`, readFileSync(join(packageDir, file), "utf8"));
+  }
   symlinkSync(
     realpathSync(join(packageDir, "node_modules/valibot")),
     join(dir, "node_modules/valibot"),
@@ -96,7 +98,7 @@ describe("content mapper", () => {
       exec: ["node", "dist/content-mapper.js"],
       extensions: [".vinfer"],
     });
-    expect(manifest.files).toEqual(expect.arrayContaining(["dist", "types.vinfer"]));
+    expect(manifest.files).toEqual(expect.arrayContaining(["dist", "types.d.ts", "types.vinfer"]));
   });
 
   it("types an import of vinfer/types from the configured schemas", () => {

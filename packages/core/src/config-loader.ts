@@ -1,5 +1,5 @@
 import { existsSync } from "fs";
-import { readFile, stat } from "fs/promises";
+import { readFile } from "fs/promises";
 import { basename, resolve } from "pathe";
 import { pathToFileURL } from "url";
 import type { TypeReferenceScope } from "./types.js";
@@ -86,11 +86,10 @@ export interface ConfigLoadOptions {
   /** Rethrow read/parse failures instead of warning and continuing with no configuration. */
   throwOnError?: boolean;
   /**
-   * Import the config module again when the file changed since it was last
-   * imported. A process that outlives an edit (the content mapper) would
-   * otherwise keep getting the module Node cached.
+   * Imports a config module in place of Node, which evaluates a module only
+   * once: the content mapper outlives edits. Resolves to the configuration.
    */
-  fresh?: boolean;
+  importConfig?: (configPath: string) => Promise<unknown>;
 }
 
 /**
@@ -151,7 +150,7 @@ export class ConfigLoader<TConfig extends InferConfig = InferConfig> {
    */
   async loadFrom(
     configPath: string,
-    options?: Pick<ConfigLoadOptions, "fresh">,
+    options?: Pick<ConfigLoadOptions, "importConfig">,
   ): Promise<ConfigLoadResult<TConfig>> {
     const resolvedPath = resolve(configPath);
     if (!existsSync(resolvedPath)) {
@@ -179,8 +178,8 @@ export class ConfigLoader<TConfig extends InferConfig = InferConfig> {
    */
   private async loadConfigFile(configPath: string, options?: ConfigLoadOptions): Promise<TConfig> {
     try {
-      const version = options?.fresh ? `?v=${(await stat(configPath)).mtimeMs}` : "";
-      const fileUrl = pathToFileURL(configPath).href + version;
+      if (options?.importConfig) return (await options.importConfig(configPath)) as TConfig;
+      const fileUrl = pathToFileURL(configPath).href;
       const module = await import(fileUrl);
       return module.default || module;
     } catch (error) {

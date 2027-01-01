@@ -22,6 +22,7 @@
   "files": [
     "bin",
     "dist",
+    "types.d.ts",
     "types.zinfer-mini"
   ],
   "type": "module",
@@ -33,10 +34,9 @@
       "default": "./dist/index.js"
     },
     "./types": {
-      "types": "./types.zinfer-mini"
+      "types": "./types.d.ts"
     },
-    "./dist/*": "./dist/*",
-    "./package.json": "./package.json"
+    "./*": "./*"
   },
   "publishConfig": {
     "access": "public",

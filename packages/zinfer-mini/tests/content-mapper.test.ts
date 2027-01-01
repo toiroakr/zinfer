@@ -40,10 +40,9 @@ beforeEach(() => {
       },
     }),
   );
-  write(
-    "node_modules/zinfer-mini/types.zinfer-mini",
-    readFileSync(join(packageDir, "types.zinfer-mini"), "utf8"),
-  );
+  for (const file of ["types.d.ts", "types.zinfer-mini"]) {
+    write(`node_modules/zinfer-mini/${file}`, readFileSync(join(packageDir, file), "utf8"));
+  }
   symlinkSync(
     realpathSync(join(packageDir, "node_modules/zod")),
     join(dir, "node_modules/zod"),
@@ -99,7 +98,9 @@ describe("content mapper", () => {
       exec: ["node", "dist/content-mapper.js"],
       extensions: [".zinfer-mini"],
     });
-    expect(manifest.files).toEqual(expect.arrayContaining(["dist", "types.zinfer-mini"]));
+    expect(manifest.files).toEqual(
+      expect.arrayContaining(["dist", "types.d.ts", "types.zinfer-mini"]),
+    );
   });
 
   it("types an import of zinfer-mini/types from the configured schemas", () => {

@@ -1,4 +1,13 @@
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { Readable } from "node:stream";
 import { dirname, join } from "pathe";
@@ -8,6 +17,7 @@ import type { InferConfig } from "../src/config-loader.js";
 import { createContentMapperHandlers } from "../src/content-mapper/handlers.js";
 import { mapperConfig, optionDiagnostics } from "../src/content-mapper/options.js";
 import { addImportExtensions } from "../src/content-mapper/project.js";
+import { ReopenSignal } from "../src/content-mapper/reopen-signal.js";
 import { serveJsonRpc } from "../src/content-mapper/rpc.js";
 
 let dir: string;
@@ -97,6 +107,31 @@ describe("serveJsonRpc", () => {
   });
 });
 
+describe("ReopenSignal", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("writes its file when asked, and removes those of processes that are gone", async () => {
+    vi.stubEnv("TMPDIR", dir);
+    const first = new ReopenSignal();
+    const stale = join(dirname(first.file!), "999999999");
+    writeFileSync(stale, "");
+    const signal = new ReopenSignal();
+    expect(existsSync(stale)).toBe(false);
+    signal.request();
+    await vi.waitFor(() => expect(existsSync(signal.file!)).toBe(true), 5000);
+    signal.close();
+    expect(existsSync(signal.file!)).toBe(false);
+  });
+
+  it("does without a file when there is no temporary directory", () => {
+    vi.stubEnv("TMPDIR", join(dir, "missing"));
+    const signal = new ReopenSignal();
+    expect(signal.file).toBeUndefined();
+    signal.request();
+    signal.close();
+  });
+});
+
 describe("content mapper handlers", () => {
   /** Reads `export const X = "type"` as a schema named X. */
   const bindings = {
@@ -130,9 +165,16 @@ describe("content mapper handlers", () => {
     for (const close of closers.splice(0)) close();
   });
 
-  function setup(tsconfigPath = "tsconfig.json", encodings = ["utf-8", "utf-16"]) {
+  /** Waits until the watcher has looked at the last change, or started to watch. */
+  const settle = () => new Promise((done) => setTimeout(done, 1000));
+
+  function setup(
+    tsconfigPath = "tsconfig.json",
+    encodings = ["utf-8", "utf-16"],
+    using = bindings,
+  ) {
     const signal = { file: "/signal", request: vi.fn() };
-    const handlers = createContentMapperHandlers(bindings, signal);
+    const handlers = createContentMapperHandlers(using, signal);
     handlers.initialize({ positionEncodings: encodings });
     closers.push(() => handlers.closeProject({ projectHandle: "p" }));
     const tsconfig = write(tsconfigPath, "{}");
@@ -223,13 +265,63 @@ describe("content mapper handlers", () => {
     write("src/a.ts", `export const A = "string";`);
     const { open, signal } = setup();
     await open();
-    // Past the first look, which starts the watching.
-    await new Promise((done) => setTimeout(done, 1000));
+    await settle();
     expect(signal.request).not.toHaveBeenCalled();
     mkdirSync(join(dir, "src/deep"));
-    await new Promise((done) => setTimeout(done, 1000));
+    await settle();
     write("src/deep/b.ts", `export const B = "string";`);
     await vi.waitFor(() => expect(signal.request).toHaveBeenCalled(), 5000);
+  });
+
+  it("notices a file in directories created later or anew", async () => {
+    const check = async (app: string, pattern: string) => {
+      const file = join(app, pattern.replace("*/", "x/").replace("*", "a"));
+      const { open, signal } = setup(`${app}.json`);
+      await open({ include: [join(app, pattern)] });
+      await settle();
+      for (const path of [app, dirname(file)]) {
+        mkdirSync(join(dir, path), { recursive: true });
+        await settle();
+      }
+      rmSync(join(dir, app), { recursive: true });
+      mkdirSync(join(dir, dirname(file)), { recursive: true });
+      await settle();
+      expect(signal.request).not.toHaveBeenCalled();
+      write(file, `export const A = "string";`);
+      await vi.waitFor(() => expect(signal.request).toHaveBeenCalled(), 5000);
+    };
+    await Promise.all([check("one", "schemas/*.ts"), check("two", "*/schemas/*.ts")]);
+  }, 15_000);
+
+  it("points a package at the copy the schemas use, unless that is the tool's own", async () => {
+    const declarations = `export interface X { x: 1 }`;
+    write("real/dep/package.json", `{"name":"dep","type":"module","types":"./index.d.ts"}`);
+    write("real/dep/index.d.ts", declarations);
+    mkdirSync(join(dir, "app/node_modules"), { recursive: true });
+    symlinkSync(join(dir, "real/dep"), join(dir, "app/node_modules/dep"), "dir");
+    write(
+      "app/src/a.ts",
+      `import type { X } from "dep"; export const A = "import('dep').X"; export type Y = X;`,
+    );
+    const quoted = {
+      ...bindings,
+      relativizeImportPaths: (content: string) => content.replaceAll("'", '"'),
+    };
+    const { open, transform } = setup("app/tsconfig.json", ["utf-16"], quoted);
+    await open();
+    expect((await transform()).text).toBe(`export type A = import("../../real/dep/index.js").X;`);
+    mkdirSync(join(dir, "node_modules"), { recursive: true });
+    symlinkSync(join(dir, "real/dep"), join(dir, "node_modules/dep"), "dir");
+    await open();
+    expect((await transform()).text).toBe(`export type A = import("dep").X;`);
+  });
+
+  it("names the schema file that cannot be read", async () => {
+    write("src/a.ts", `export const A = "string";`);
+    const { open, transform } = setup();
+    await open();
+    rmSync(join(dir, "src/a.ts"));
+    expect((await transform()).diagnostics[0].messageText).toMatch(/^src\/a\.ts: .*ENOENT/);
   });
 
   it("maps the whole module in the encoding TypeScript accepts", async () => {
@@ -262,12 +354,21 @@ describe("content mapper handlers", () => {
     expect(diagnostics[0].messageText).toContain(message);
   });
 
-  it("reads a config file again after it changed", async () => {
-    write("infer.config.mjs", `export default { include: ["*.ts"], suffix: "A" };`);
+  it("reads a config file and what it imports again, and watches both", async () => {
+    write("package.json", `{"type":"module"}`);
+    const config = write(
+      "infer.config.ts",
+      `import { suffix } from "./suffix.ts"; console.log("hi"); export default { include: ["*.ts"], suffix };`,
+    );
+    const suffix = write("suffix.ts", `export const suffix: string = "A";`);
     const { open } = setup();
     const first = await open({});
-    await new Promise((done) => setTimeout(done, 20));
-    write("infer.config.mjs", `export default { include: ["*.ts"], suffix: "B" };`);
+    expect(first.watchedFiles).toEqual(expect.arrayContaining([config, suffix]));
+    write("suffix.ts", `export const suffix: string = "B";`);
     expect((await open({})).configIdentity).not.toBe(first.configIdentity);
+    write("suffix.ts", `export const suffix = ""; throw new Error("broken");`);
+    const broken = await open({});
+    expect(broken.configIdentity).toContain("broken");
+    expect(broken.watchedFiles).toContain(suffix);
   });
 });

@@ -12,13 +12,16 @@ import {
 import { Project } from "../compiler.js";
 import { ConfigLoader, type ConfigLoadResult, type InferConfig } from "../config-loader.js";
 import { FileResolver } from "../file-resolver.js";
+import { getErrorMessage } from "../logger.js";
 import type { ExtractResult } from "../types.js";
+import { importConfig } from "./config-importer.js";
 import { CONFIG_OPTION, mapperConfig } from "./options.js";
+import { bindPackageReferences } from "./package-references.js";
 
 export interface OpenProjectParams {
   configFileName: string;
   projectHandle: string;
-  options?: Record<string, unknown>;
+  options?: Record<string, unknown> | null;
   compilerOptions?: Record<string, unknown>;
 }
 
@@ -80,6 +83,8 @@ export class MappedProject<TConfig extends InferConfig, TCLIOptions extends CLIO
     private readonly bindings: CliBindings<TConfig, TCLIOptions>,
     private readonly tsconfigPath: string | undefined,
     private readonly config: TConfig,
+    private readonly compiler: Project,
+    private readonly programFiles: readonly string[],
     readonly search: SchemaSearch,
     readonly schemaFiles: string[],
     /** Files whose change makes TypeScript open the project again. */
@@ -88,18 +93,24 @@ export class MappedProject<TConfig extends InferConfig, TCLIOptions extends CLIO
     readonly configIdentity: string,
   ) {}
 
-  /** @throws if the configuration is invalid; see `configCandidates` for what to watch then */
+  /**
+   * @param configFiles - Files that can hold the configuration; those it imports are added
+   * @throws if the configuration is invalid
+   */
   static async open<TConfig extends InferConfig, TCLIOptions extends CLIOptionsBase>(
     bindings: CliBindings<TConfig, TCLIOptions>,
     params: OpenProjectParams,
+    configFiles: Set<string>,
   ): Promise<MappedProject<TConfig, TCLIOptions>> {
-    const { options = {}, configFileName } = params;
+    const { configFileName } = params;
+    const options = params.options ?? {};
     const tsconfigPath = configFileName || undefined;
     const projectDir = tsconfigPath ? dirname(tsconfigPath) : process.cwd();
     const { config: fileConfig, configPath } = await loadConfig<TConfig>(
       bindings.toolName,
       projectDir,
       options[CONFIG_OPTION],
+      (file) => configFiles.add(file),
     );
     const config = mapperConfig(fileConfig, options);
     validateOptions(config, bindings);
@@ -132,11 +143,13 @@ export class MappedProject<TConfig extends InferConfig, TCLIOptions extends CLIO
       bindings,
       tsconfigPath,
       config,
+      compiler,
+      dependencies,
       search,
       schemaFiles,
       [
         ...new Set([
-          ...configCandidates(bindings.toolName, params),
+          ...configFiles,
           // A dependency package changes by an install, which its content in the identity covers.
           ...dependencies.filter((file) => !file.includes("/node_modules/") && existsSync(file)),
         ]),
@@ -163,9 +176,16 @@ export class MappedProject<TConfig extends InferConfig, TCLIOptions extends CLIO
     const results: ExtractResult[] = [];
     const declared = new Map<string, { file: string; result: ExtractResult }>();
     for (const file of schemaFiles) {
-      let found = getFilteredResults(extractor, file, config.schemas, context);
-      if (descriptions && found.length > 0) {
-        found = await addDescriptionsToResults(descriptions, file, found);
+      let found: ExtractResult[];
+      try {
+        found = getFilteredResults(extractor, file, config.schemas, context);
+        if (descriptions && found.length > 0) {
+          found = await addDescriptionsToResults(descriptions, file, found);
+        }
+      } catch (error) {
+        throw new Error(`${relative(this.search.baseDir, file)}: ${getErrorMessage(error)}`, {
+          cause: error,
+        });
       }
       for (const result of found) {
         if (result.isExported && !result.importedFrom) {
@@ -201,7 +221,12 @@ export class MappedProject<TConfig extends InferConfig, TCLIOptions extends CLIO
       config,
     );
     const outputPath = resolve(realPath(dirname(mappedFile)), basename(mappedFile));
-    return bindings.relativizeImportPaths(addImportExtensions(content), outputPath);
+    return bindPackageReferences(
+      bindings.relativizeImportPaths(addImportExtensions(content), outputPath),
+      outputPath,
+      this.programFiles,
+      this.compiler,
+    );
   }
 }
 
@@ -222,13 +247,15 @@ async function loadConfig<TConfig extends InferConfig>(
   toolName: string,
   projectDir: string,
   explicit: unknown,
+  onImport: (file: string) => void,
 ): Promise<ConfigLoadResult<TConfig>> {
   const loader = new ConfigLoader<TConfig>({ toolName });
+  const options = { importConfig: (path: string) => importConfig(path, onImport) };
   if (typeof explicit === "string") {
-    return loader.loadFrom(resolve(projectDir, explicit), { fresh: true });
+    return loader.loadFrom(resolve(projectDir, explicit), options);
   }
   for (const dir of configDirectories(projectDir)) {
-    const loaded = await loader.load(dir, { throwOnError: true, fresh: true });
+    const loaded = await loader.load(dir, { ...options, throwOnError: true });
     if (loaded.configPath) return loaded;
   }
   return { config: {} as TConfig };

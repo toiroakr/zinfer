@@ -263,8 +263,8 @@ The mapper uses `include`, `exclude`, `schemas`, `inputOnly`, `outputOnly`, `mer
 
 - `vinfer/types` holds the types of all included files, as `--outFile` does, so two files cannot export different schemas of the same name. The mapper reports the two files if they do.
 - Each `tsconfig.json` gets its own `vinfer/types`.
-- Changes to schema files and everything they import are picked up in watch mode and editors once saved, as are new schema files.
-- `withDescriptions` runs your schema modules, as it does in the CLI.
+- Changes to the configuration file, to schema files and to everything they import are picked up in watch mode and editors once saved, as are new schema files.
+- `withDescriptions` runs your schema modules, as it does in the CLI. A description in a JavaScript ES module is read once, so restart the TypeScript server after changing it.
 - Declarations emitted for a library keep `import ... from "vinfer/types"`, which its consumers cannot resolve. Generate files with the CLI for types that are part of a published API.
 
 ## Output Examples

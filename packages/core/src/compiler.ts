@@ -252,10 +252,10 @@ export class Project {
     return this.native;
   }
 
-  resolveModule(moduleName: string, containingFile: string) {
+  resolveModule(moduleName: string, containingFile: string, mode?: 1 | 99) {
     const resolver = this.client().createModuleResolver(this.getCompilerOptions());
     try {
-      return resolver.resolveModuleName(moduleName, dirname(containingFile), undefined, {
+      return resolver.resolveModuleName(moduleName, dirname(containingFile), mode, {
         snapshot: this.snapshot,
       }).resolvedModule;
     } finally {

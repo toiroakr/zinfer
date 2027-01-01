@@ -21,6 +21,7 @@
   "files": [
     "bin",
     "dist",
+    "types.d.ts",
     "types.vinfer"
   ],
   "type": "module",
@@ -32,10 +33,9 @@
       "default": "./dist/index.js"
     },
     "./types": {
-      "types": "./types.vinfer"
+      "types": "./types.d.ts"
     },
-    "./dist/*": "./dist/*",
-    "./package.json": "./package.json"
+    "./*": "./*"
   },
   "publishConfig": {
     "access": "public",

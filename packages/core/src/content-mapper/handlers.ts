@@ -60,18 +60,19 @@ export function createContentMapperHandlers<
 
     async openProject(rawParams) {
       const params = rawParams as OpenProjectParams;
-      const { projectHandle, options = {} } = params;
-      const diagnostics = optionDiagnostics(options);
+      const { projectHandle } = params;
+      const diagnostics = optionDiagnostics(params.options ?? {});
+      const configFiles = new Set(configCandidates(toolName, params));
       close(projectHandle);
       try {
-        const project = await MappedProject.open(bindings, params);
+        const project = await MappedProject.open(bindings, params, configFiles);
         const watcher = new SchemaFileWatcher(project.search, project.schemaFiles, () =>
           signal.request(),
         );
         projects.set(projectHandle, { project, watcher });
         return {
           configIdentity: project.configIdentity,
-          watchedFiles: [...project.watchedFiles, signal.file],
+          watchedFiles: [...project.watchedFiles, ...(signal.file ? [signal.file] : [])],
           optionDiagnostics: diagnostics,
         };
       } catch (error) {
@@ -80,7 +81,7 @@ export function createContentMapperHandlers<
         projects.set(projectHandle, problem);
         return {
           configIdentity: `error: ${problem}`,
-          watchedFiles: configCandidates(toolName, params),
+          watchedFiles: [...configFiles],
           optionDiagnostics: diagnostics,
         };
       }

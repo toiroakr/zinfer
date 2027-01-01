@@ -9,13 +9,12 @@ export async function serveContentMapper<
   TConfig extends InferConfig,
   TCLIOptions extends CLIOptionsBase,
 >(bindings: CliBindings<TConfig, TCLIOptions>): Promise<void> {
-  // stdout carries the protocol; a config or schema module that logs must not write to it.
-  console.log = console.info = console.debug = console.error;
+  // stdout carries the protocol, so what a schema module prints goes to stderr.
+  const write = process.stdout.write.bind(process.stdout) as (chunk: Buffer) => boolean;
+  process.stdout.write = process.stderr.write.bind(process.stderr);
   const signal = new ReopenSignal();
   try {
-    await serveJsonRpc(createContentMapperHandlers(bindings, signal), process.stdin, (chunk) =>
-      process.stdout.write(chunk),
-    );
+    await serveJsonRpc(createContentMapperHandlers(bindings, signal), process.stdin, write);
   } finally {
     signal.close();
   }
