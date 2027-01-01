@@ -150,6 +150,11 @@ describe("ZodMiniTypeExtractor - Generated TypeScript Declarations", () => {
   );
   createSchemaTest(
     extractor,
+    "nullable-reference-schema",
+    "should keep `| null` when a named schema is wrapped in nullable()/nullish()",
+  );
+  createSchemaTest(
+    extractor,
     "lazy-schema",
     "should resolve an annotated z.lazy() recursive schema",
   );
