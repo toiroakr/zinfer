@@ -17,7 +17,11 @@ import {
 } from "./normalizer.js";
 import { SchemaDetector } from "./schema-detector.js";
 import { GetterResolver, type GetterFieldInfo } from "./getter-resolver.js";
-import { SchemaReferenceAnalyzer, type SchemaReferenceInfo } from "./schema-reference-analyzer.js";
+import {
+  SchemaReferenceAnalyzer,
+  type SchemaReferenceInfo,
+  type UnionReferenceInfo,
+} from "./schema-reference-analyzer.js";
 import { ImportResolver, type ImportedSchemaMap } from "./import-resolver.js";
 import {
   escapeRegExp,
@@ -370,6 +374,7 @@ export class ZodTypeExtractor {
       }
     }
 
+    const inlineUnionMembers = new Map<string, Map<number, { input: string; output: string }>>();
     for (const schema of schemas) {
       const { name: schemaName, explicitType, isExported, localName } = schema;
       const declaredName = localName ?? schemaName;
@@ -501,6 +506,19 @@ export class ZodTypeExtractor {
       } finally {
         this.cleanupTemporaryTypes(sourceFile);
       }
+
+      const getterFields = getterFieldMap.get(declaredName);
+      // A self-reference is only rebuilt in the type printed as a whole.
+      if (getterFields && this.getterResolver.hasSelfReferences(getterFields)) continue;
+      inlineUnionMembers.set(
+        schemaName,
+        this.resolveInlineUnionMembers(
+          sourceFile,
+          declaredName,
+          unionReferenceMap.get(declaredName),
+          context.inlineTypeReferences,
+        ),
+      );
     }
 
     // Clean up __Normalize from the main source file after all schemas are processed
@@ -543,9 +561,12 @@ export class ZodTypeExtractor {
       let { input, output } = raw;
       const unionRef = unionReferenceMap.get(declaredName);
 
+      const members = unionRef?.orderedMembers;
+      const inlineMembers = inlineUnionMembers.get(schemaName);
       const shouldComposeUnion =
         unionRef &&
         unionRef.memberSchemas.length > 0 &&
+        members &&
         (unionRef.memberSchemas.every((member) =>
           hasDeclaredName(rawTypes.get(resolveExportName(member))),
         ) ||
@@ -563,7 +584,15 @@ export class ZodTypeExtractor {
         const outputMembers: string[] = [];
         let canComposeUnion = true;
 
-        for (const member of unionRef.memberSchemas) {
+        for (const [index, member] of members.entries()) {
+          if (member === null) {
+            const inlineMember = inlineMembers?.get(index);
+            if (!inlineMember) continue;
+            inputMembers.push(asUnionMember(inlineMember.input));
+            outputMembers.push(asUnionMember(inlineMember.output));
+            continue;
+          }
+
           const memberExportName = resolveExportName(member);
           const memberRaw = rawTypes.get(memberExportName);
           if (!memberRaw) continue;
@@ -587,7 +616,7 @@ export class ZodTypeExtractor {
           outputMembers.push(resolvedMember.output);
         }
 
-        if (canComposeUnion && inputMembers.length === unionRef.memberSchemas.length) {
+        if (canComposeUnion && inputMembers.length === members.length) {
           input = inputMembers.join(" | ");
           output = outputMembers.join(" | ");
         }
@@ -748,6 +777,33 @@ export class ZodTypeExtractor {
     }
 
     return results;
+  }
+
+  /**
+   * Resolves the types of a union's members that are not named schemas, keyed by
+   * their position in the union.
+   */
+  private resolveInlineUnionMembers(
+    sourceFile: SourceFile,
+    declaredName: string,
+    unionRef: UnionReferenceInfo | undefined,
+    scope?: TypeReferenceScope,
+  ): Map<number, { input: string; output: string }> {
+    const resolved = new Map<number, { input: string; output: string }>();
+    for (const [index, member] of (unionRef?.orderedMembers ?? []).entries()) {
+      if (member !== null) continue;
+      this.injectTemporaryTypes(sourceFile, `${declaredName}["options"][${index}]`);
+      try {
+        const input = this.resolveType(sourceFile, "__TempInput", scope);
+        const output = this.resolveType(sourceFile, "__TempOutput", scope);
+        // `any` would swallow the named members, so leave such a union as printed.
+        if (input === "any" || output === "any") continue;
+        resolved.set(index, { input, output });
+      } finally {
+        this.cleanupTemporaryTypes(sourceFile);
+      }
+    }
+    return resolved;
   }
 
   /**
@@ -1960,6 +2016,13 @@ export class ZodTypeExtractor {
       "",
     );
   }
+}
+
+/**
+ * Parenthesizes a printed type that would absorb the union members after it.
+ */
+function asUnionMember(typeStr: string): string {
+  return typeStr.includes("=>") ? `(${typeStr})` : typeStr;
 }
 
 /**

@@ -176,6 +176,11 @@ describe("ZodTypeExtractor - Generated TypeScript Declarations", () => {
     "intersection-schema",
     "should generate TypeScript declarations with intersections",
   );
+  createSchemaTest(
+    extractor,
+    "union-inline-member-schema",
+    "should keep union members written inline next to named schemas",
+  );
   createSchemaTest(extractor, "enum-schema", "should generate TypeScript declarations with enums");
 
   describe("computed-enum-schema.ts", () => {

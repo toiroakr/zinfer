@@ -139,6 +139,11 @@ describe("ZodMiniTypeExtractor - Generated TypeScript Declarations", () => {
   );
   createSchemaTest(
     extractor,
+    "union-inline-member-schema",
+    "should keep union members written inline next to named schemas",
+  );
+  createSchemaTest(
+    extractor,
     "cross-ref-schema",
     "should resolve cross-schema references, unions, and brand",
   );
