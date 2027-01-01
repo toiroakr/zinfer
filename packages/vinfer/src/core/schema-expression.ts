@@ -95,7 +95,9 @@ export function analyzeSchemaExpression(
     const args = current.arguments;
 
     if (VALIBOT_OPTIONAL_WRAPPERS.has(callName)) {
-      if (args.length === 0) return null;
+      // Below a collection the wrapper widens the element, not the field, which
+      // these flags cannot express, so leave it inlined.
+      if (args.length === 0 || isArray || isRecord) return null;
       if (VALIBOT_OPTIONAL_KEY_WRAPPERS.has(callName)) isOptional = true;
       if (VALIBOT_NULLABLE_WRAPPERS.has(callName)) isNullable = true;
       if (VALIBOT_UNDEFINEDABLE_WRAPPERS.has(callName)) isUndefinedable = true;

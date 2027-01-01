@@ -158,6 +158,11 @@ describe("ZodTypeExtractor - Generated TypeScript Declarations", () => {
   createSchemaTest(extractor, "basic-schema");
   createSchemaTest(
     extractor,
+    "nullable-reference-schema",
+    "should keep `| null` when a named schema is wrapped in nullable()/nullish()",
+  );
+  createSchemaTest(
+    extractor,
     "transform-schema",
     "should generate TypeScript declarations with transforms",
   );
