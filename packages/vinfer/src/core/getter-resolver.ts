@@ -192,10 +192,13 @@ export class GetterResolver {
  * `isOptional` (e.g. `v.nullish()`, or `v.optional(v.nullable(...))`).
  */
 function buildReplacementType(typeName: string, info: GetterFieldInfo): string {
+  const element = [typeName, ...(info.elementNullish ?? [])].join(" | ");
   const base = info.isArray
-    ? `${typeName}[]`
+    ? info.elementNullish
+      ? `(${element})[]`
+      : `${element}[]`
     : info.isRecord
-      ? `{ [x: string]: ${typeName}; }`
+      ? `{ [x: string]: ${element}; }`
       : typeName;
 
   const suffixes: string[] = [];

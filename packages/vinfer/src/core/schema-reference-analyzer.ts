@@ -327,7 +327,12 @@ export class SchemaReferenceAnalyzer {
         bindings,
         (name) => schemaNames.has(name) && name !== currentSchema,
       );
-      refsByField.set(fieldName, ref ? { fieldPath: fieldName, ...ref } : null);
+      // An element widened inside its collection has no place to go next to the
+      // named reference, so leave it inlined.
+      refsByField.set(
+        fieldName,
+        ref && !ref.elementNullish ? { fieldPath: fieldName, ...ref } : null,
+      );
     }
 
     return refsByField;
