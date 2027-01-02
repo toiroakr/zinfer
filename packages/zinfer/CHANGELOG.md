@@ -1,5 +1,13 @@
 # zinfer
 
+## 0.5.12
+
+### Patch Changes
+
+- e4dd9de: fix(deps): update dependency glob to ^15.0.12
+- 7ca5ca9: fix(deps): update dependency glob to ^15.0.14
+- 0db0452: fix(deps): update dependency glob to ^15.0.15
+
 ## 0.5.11
 
 ### Patch Changes
