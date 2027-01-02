@@ -1,6 +1,6 @@
 {
   "name": "zinfer",
-  "version": "0.5.11",
+  "version": "0.5.12",
   "description": "Extract input/output types from Zod schemas",
   "keywords": [
     "schema",
